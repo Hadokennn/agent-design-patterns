@@ -7,13 +7,13 @@
 
 # 附录 A：21 模式关系图与索引
 
-本附录提供三种导航视图。第一种是**架构图**，把 21 个模式按五个 Part 的演进逻辑摆开，让你看清"为什么一个模式之后必然出现下一个"。第二种是**依赖矩阵**，逐对说明哪个模式启用了哪个、哪个替代了哪个。第三种是**用例反向索引**，从"我想做 X"直接跳到该读的章节列表。
+本附录给三种导航视图。一是**架构图**，把 21 个模式按五个 Part 的演进顺序摆开，看清楚一个模式之后为什么会引出下一个。二是**依赖矩阵**，逐对说明谁启用了谁、谁替代了谁。三是**用例反向索引**，从"我想做 X"直接跳到对应的章节列表。
 
 ---
 
 ## A.1 整体架构图
 
-Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflow** 把 LLM 串接进预设流程，**agent** 让 LLM 自己决定路径。这条界线决定了本书 21 个模式的演进结构。
+Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflow** 把 LLM 串接进预设流程，**agent** 让 LLM 自己决定路径。本书 21 个模式的演进顺序就是沿着这条界线往下走的。
 
 ```
                           [前提]
@@ -65,7 +65,7 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
               └──────────────────────────────────┘
 ```
 
-读这张图的方式是从上往下：每往下一层，前一层默认成立。Part II 的 Planning 不解释 Routing 的语义，假设你看过 Part I；Part IV 的 Guardrails 默认 Critic Loop 你在 Part II Reflection 里学过。Part V 是这本手册里**最容易在没有 framework primitive 的情况下踩坑的一层**，五个模式中有四个在四大框架都没有 first-class 支持（详见附录 B）。
+这张图从上往下读：每下一层，上面那层默认已成立。Part II 的 Planning 不再解释 Routing，假设你看过 Part I；Part IV 的 Guardrails 默认 Critic Loop 在 Part II Reflection 里已经过了一遍。Part V 是手册里**最容易在缺少 framework primitive 的情况下踩坑的一层**，五个模式里有四个在四大框架都拿不到 first-class 支持（详见附录 B）。
 
 ---
 
@@ -78,13 +78,13 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 | Part III | Part IV | "demo 跑得通，但生产环境失败率不可接受" | 加 Evaluation 闭环 + Exception + HITL + Guardrails |
 | Part IV | Part V | "已上线，开始关心成本、协作、长期行为" | 加 A2A 协议 / 资源优化 / 优先级 / 探索 |
 
-每一层的核心问题不一样：
+每一层关心的问题不一样：
 
-- **Part I 问的是结构**：把任务拆成几步，怎么连。
-- **Part II 问的是控制权**：谁决定下一步去哪。
-- **Part III 问的是上下文**：agent 看得见什么。
-- **Part IV 问的是信任**：用户、监管、其他系统凭什么允许它运行。
-- **Part V 问的是规模**：很多 agent 一起跑、跑很久、跑很贵。
+- **Part I 问结构**：任务拆成几步，怎么连。
+- **Part II 问控制权**：下一步去哪，谁说了算。
+- **Part III 问上下文**：agent 看得见什么。
+- **Part IV 问信任**：用户、监管、其他系统凭什么放它进来跑。
+- **Part V 问规模**：很多 agent 一起跑、跑很久、跑很贵。
 
 ---
 
@@ -121,7 +121,7 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 | 20 Prioritization | — | 2, 7 | — | Routing 的加权版本；四个框架都没 first-class primitive |
 | 21 Exploration | 9 | 3, 6 | — | Mixture of Agents [F3]、Tree of Thoughts [R4] 是常见落地 |
 
-**矩阵阅读建议：** 如果你只想读最短链路，按 `1 → 5 → 4 → 6 → 7 → 8 → 19` 走 — 这是从 zero-state 到可上线 agent 的最小生成集。
+**矩阵怎么用：** 只想走最短链路的话，按 `1 → 5 → 4 → 6 → 7 → 8 → 19` 这条线走，从 zero-state 到可上线 agent 的最小生成集就是它。
 
 ---
 
@@ -169,7 +169,7 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 
 ## A.5 模式 → 论文 / 框架对照
 
-每个模式至少有一个论文实现和一个框架原语作为参考。详见各章正文与附录 B、附录 D。
+每个模式至少配一个论文实现和一个框架原语作为参考。详情看各章正文和附录 B、附录 D。
 
 | 模式 | 经典论文实现 | 框架最 idiomatic 实现 |
 |---|---|---|
@@ -195,17 +195,17 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 | 20 Prioritization | — | 四框架都没 first-class — 写进 router prompt |
 | 21 Exploration | Tree of Thoughts [R4] | 四框架都没 first-class — 用 parallel 模拟 |
 
-**冷知识：** 21 个模式里，有 6 个在四大框架都没有 first-class primitive：**Learning (9)、MCP-as-pattern (10)、RAG (14)、A2A-as-protocol (15)、Prioritization (20)、Exploration (21)**。这意味着这些章节你读完后**必须自己写 glue 代码**，不能指望 framework 帮你抽象（详见附录 B Cross-cutting 部分）。
+**一个冷知识：** 21 个模式里，有 6 个在四大框架都没拿到 first-class primitive——**Learning (9)、MCP-as-pattern (10)、RAG (14)、A2A-as-protocol (15)、Prioritization (20)、Exploration (21)**。读完这些章节，**glue 代码要自己写**，别指望 framework 帮你抽象（详见附录 B Cross-cutting 部分）。
 
 ---
 
 # 附录 B：四大框架对比速查表
 
-本附录给你三件东西：
+本附录里有三样东西：
 
-1. **四个框架的哲学陈述**（每个 200 字），让你知道它们 "怎么看世界"
+1. **四个框架的哲学陈述**（每个 200 字），看它们"怎么看世界"
 2. **21 行 × 4 框架的精简对比表**，cell 里只有 primitive 名称和一句话用法
-3. **决策表和热力图**，告诉你"我想要 X 就选 Y"
+3. **决策表和热力图**，"我想要 X 就选 Y"
 
 完整版（带 idiomatic snippet 和详细差异分析）在 `02_digest/D_frameworks.md`。
 
@@ -215,25 +215,25 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 
 ### LangGraph
 
-**哲学：graph-as-code；state 是设计单位。** 任何 workflow 都是一张 `StateGraph`，由带类型的 node 和 edge 组成，所有节点共享一个 `State` TypedDict。原语极少 — `add_node`、`add_edge`、`add_conditional_edges` 加一个用于动态 fan-out 的 `Send` API — 但足以显式表达 Anthropic agentic patterns 的全部内容（chaining、routing、parallelization、orchestrator-worker、evaluator-optimizer、ReAct）。框架明确区分 **workflow**（预设路径）和 **agent**（LLM 决定路径），并给出四种命名的 multi-agent 模式（Subagents、Handoffs、Skills、Router），附带量化的 model-call / token cost 对比表。Persistence、streaming、`interrupt()` 形式的 HITL、LangSmith eval 集成都内置。它的赌注是：**把图画明白，cost / observability / 正确性就可以被推理。**
+**哲学：graph-as-code，状态是设计单位。** 任何 workflow 都是一张 `StateGraph`，由带类型的 node 和 edge 组成，所有节点共享一个 `State` TypedDict。原语极少——`add_node`、`add_edge`、`add_conditional_edges`，加一个用于动态 fan-out 的 `Send` API——但已经够把 Anthropic agentic patterns 全部显式写出来（chaining、routing、parallelization、orchestrator-worker、evaluator-optimizer、ReAct）。框架明确分开 **workflow**（预设路径）和 **agent**（LLM 决定路径），给出四种命名的 multi-agent 模式（Subagents、Handoffs、Skills、Router），还附带一张量化的 model-call / token cost 对比表。Persistence、streaming、`interrupt()` 形式的 HITL、LangSmith eval 集成都内置。它的赌注是：**图画清楚了，cost、observability、正确性就都能推理。**
 
 ### AutoGen (v0.4+)
 
-**哲学：agent 是 actor，消息是介质。** v0.4+ 重写后建在事件驱动 pub-sub runtime 上：agent 订阅 typed topic，通过 typed message 交换信息，在 `@message_handler` 协程里异步运行。没有中央 graph，没有共享 state — 协作来自"谁订阅了哪个 topic"。多 agent 模式（Sequential / Group Chat / Reflection / Handoffs / Mixture of Agents）只是订阅关系的配方，不是 framework primitive。三个架构红利：原生支持 distributed agent runtime、允许自带 agent 实现、async API 天然契合 UI 和外部系统。Human 被建模为 peer agent（`HumanAgent` 订阅自己的 topic）。Tool call 和 handoff 统一 — handoff 就是 `delegate_tools` 发消息给另一个 topic。它的赌注是：**typed message 上的 actor model 是生产级 agent 系统的正确底层。**
+**哲学：agent 是 actor，消息是介质。** v0.4+ 重写后建在事件驱动 pub-sub runtime 上：agent 订阅 typed topic，通过 typed message 交换信息，在 `@message_handler` 协程里异步运行。没有中央 graph，也没有共享状态——协作来自"谁订阅了哪个 topic"。多 agent 模式（Sequential / Group Chat / Reflection / Handoffs / Mixture of Agents）只是订阅关系的配方，不是 framework primitive。三个架构红利：原生支持 distributed agent runtime、允许自带 agent 实现、async API 天然契合 UI 和外部系统。Human 也被建模成 peer agent（`HumanAgent` 订阅自己的 topic）。Tool call 和 handoff 统一在一起——handoff 就是 `delegate_tools` 发消息给另一个 topic。它的赌注是：**typed message 上的 actor model 才是生产级 agent 系统的正确底层。**
 
 ### CrewAI
 
-**哲学：role + task + process 三件套预先约束。** CrewAI 最有主张：每个系统都是一个 `Crew`，里面有若干 `Agent` 执行 `Task`，运行在某个 `Process` 下（目前 `sequential` 或 `hierarchical`；`consensual` 已规划但未实现）。Agent 有显式的 `role` / `goal` / `backstory`；Task 有 `description` / `expected_output`，可选 `context` 串联或 `human_input` 闸门。Sequential 模式按列表顺序跑，前一个 task 的 output 注入下一个的 context；Hierarchical 模式要求一个 `manager_llm` 或 `manager_agent`，每一轮都规划、分派、验证。框架用灵活性换清晰度 — 你写不出复杂 graph 或自定义 loop，但能用极少代码搭起可工作的 crew。Memory、knowledge source、RAG tool、guardrail 都是 crew / agent / task 的一等字段。它的赌注是：**大多数真实团队最适合建模为一小组按 task list 执行的角色化 agent。**
+**哲学：role + task + process 三件套预先约束。** CrewAI 最有主张：每个系统都是一个 `Crew`，里面若干 `Agent` 执行 `Task`，跑在某个 `Process` 下（当前是 `sequential` 或 `hierarchical`；`consensual` 已规划但还没实现）。Agent 有显式的 `role` / `goal` / `backstory`；Task 有 `description` / `expected_output`，可选 `context` 串联或 `human_input` 闸门。Sequential 按列表顺序跑，前一个 task 的 output 注入下一个的 context；Hierarchical 要求一个 `manager_llm` 或 `manager_agent`，每一轮都规划、分派、验证。框架拿灵活性换清晰度——复杂 graph 和自定义 loop 写不出来，但能用极少代码搭起一个能跑的 crew。Memory、knowledge source、RAG tool、guardrail 都是 crew / agent / task 的一等字段。它的赌注是：**大多数真实团队就是一小组按 task list 执行的角色化 agent，照着这个建模最贴。**
 
 ### Google ADK
 
-**哲学：container 类型（Sequential / Parallel / Loop）+ LlmAgent 叶子。** ADK 用四个 orchestration 原语组合系统：`LlmAgent`（推理叶子）、`SequentialAgent`（线性流水线）、`ParallelAgent`（并发 fan-out）、`LoopAgent`（带 `exit_condition` 和 `max_iterations` 的迭代精炼），再加 `AgentTool` 把任何 sub-agent 包成可调用的 tool。State 是共享的 `session.state` 白板，按 string key 访问；每个 `LlmAgent` 把输出写到 `output_key`，下游 agent 用 `{key}` 在 instruction 里插值引用。Multi-agent 协调有两条路径：`sub_agents`（基于子节点 `description` 的 LLM-driven AutoFlow 转移）和 `AgentTool`（显式作为 tool 调用）。Google blog 列出的 8 个 pattern（Sequential、Coordinator、Parallel、Hierarchical、Generator-and-Critic、Iterative Refinement、HITL、Composite）都可以还原为这些 container 的组合。它的赌注是：**一组带类型的 orchestration container 自由组合，胜过裸 graph 或全规定式 crew。**
+**哲学：container 类型（Sequential / Parallel / Loop）+ LlmAgent 叶子。** ADK 用四个 orchestration 原语拼系统：`LlmAgent`（推理叶子）、`SequentialAgent`（线性流水线）、`ParallelAgent`（并发 fan-out）、`LoopAgent`（带 `exit_condition` 和 `max_iterations` 的迭代精炼），再加一个 `AgentTool` 把任何 sub-agent 包成可调用的 tool。状态是共享的 `session.state` 白板，按 string key 访问；每个 `LlmAgent` 把输出写到 `output_key`，下游 agent 在 instruction 里用 `{key}` 插值引用。Multi-agent 协调有两条路径：`sub_agents`（按子节点 `description` 做 LLM-driven AutoFlow 转移），以及 `AgentTool`（显式当 tool 调用）。Google blog 列的 8 个 pattern（Sequential、Coordinator、Parallel、Hierarchical、Generator-and-Critic、Iterative Refinement、HITL、Composite）都可以还原成这些 container 的组合。它的赌注是：**一组带类型的 orchestration container 自由组合，胜过裸 graph 或全规定式的 crew。**
 
 ---
 
 ## B.2 21 行 × 4 框架精简对比表
 
-每个 cell 只保留 **primitive 名称 + 一句话**。完整代码示例和差异分析在 `02_digest/D_frameworks.md`。
+每个 cell 只留 **primitive 名称 + 一句话**。完整代码示例和差异分析在 `02_digest/D_frameworks.md`。
 
 | # | 模式 | LangGraph | AutoGen v0.4+ | CrewAI | Google ADK |
 |---|---|---|---|---|---|
@@ -295,16 +295,16 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 | **20** | **Prioritization** | ○ | ○ | ✓ basic | ○ |
 | **21** | **Exploration** | ○ | ○ | ○ | ○ |
 
-**深色高亮（6 行）**：Learning、MCP-as-pattern、RAG、A2A、Prioritization、Exploration 在所有框架都没有完整的一等支持。这意味着：
+**深色高亮的 6 行**——Learning、MCP-as-pattern、RAG、A2A、Prioritization、Exploration——在所有框架都没有完整的一等支持。具体看：
 
 - **Learning (9)**：四框架全部 **— none**。生产化路径都是 trace 收集 → 离线 fine-tune / prompt-tune → 重新部署。
-- **MCP (10)**：四框架都支持，但都是把 MCP 当作 tool-loading 机制，**不是结构性 pattern**。
-- **RAG (14)**：没有一个框架把 RAG 当 first-class pattern；所有都把它降级为 tool 或 knowledge source。
-- **A2A (15)**：只有 AutoGen 把 A2A 当作核心通信模型；其他都用"agent as tool"或"task context"绕过。**Google A2A 公开协议四个框架都未原生实现。**
+- **MCP (10)**：四框架都支持，但都只是把 MCP 当 tool-loading 机制用，**不是结构性 pattern**。
+- **RAG (14)**：没有一个框架把 RAG 当 first-class pattern，都把它降级成 tool 或 knowledge source。
+- **A2A (15)**：只有 AutoGen 把 A2A 当核心通信模型；其他都用"agent as tool"或"task context"绕过。**Google A2A 公开协议四个框架都没原生实现。**
 - **Prioritization (20)**：四框架都靠把优先级写进 router prompt 或 task 顺序。
-- **Exploration (21)**：四框架都靠重用 parallel + reflection 模拟。**Mixture of Agents (AutoGen)** 和 **Tree of Thoughts (LangGraph user code)** 是最常见落地。
+- **Exploration (21)**：四框架都靠 parallel + reflection 模拟。**Mixture of Agents (AutoGen)** 和 **Tree of Thoughts (LangGraph user code)** 是最常见的落地。
 
-**含义：** 如果你的需求落在这 6 个模式上，**不要选框架**，要先想清楚 architecture，框架只是提供并发 / state / messaging 的底座。
+如果需求落在这 6 个模式上，**不要先选框架**，先把 architecture 想清楚，框架只是提供并发、状态、messaging 的底座。
 
 ---
 
@@ -329,23 +329,23 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 
 来自 `02_digest/D_frameworks.md`：
 
-1. **三种心智模型互斥**：LangGraph = node 改 state 的 graph；AutoGen = 发 typed message 的 actor；CrewAI = role 执行 task 的 crew；ADK = 装 LlmAgent 叶子的 container。每翻译一个 pattern，告诉读者他当前在哪种模型里。
-2. **Loop primitive 是最干净的分水岭**：只有 ADK 有专用 `LoopAgent`。LangGraph 用 conditional edge 拼，AutoGen 用 agent 重新发消息拼，CrewAI 没有 loop primitive。Pattern 4 / 12 / 17 / 18 全部受益于 `LoopAgent`-style 结构 — 这是 ADK 在 iterative refinement 场景的独家优势。
-3. **Handoff 语义不互通**：LangGraph handoff = state 更新触发 conditional edge；AutoGen handoff = `delegate_tool` 发到另一个 topic；CrewAI handoff = manager 重新分派；ADK handoff = `sub_agents` AutoFlow 转移 或 `AgentTool` 调用。**它们 cost / observability / resumability 完全不同**，本书每次用 "handoff" 这个词时必须说明在哪个框架语境下。
-4. **Pattern 覆盖不对称**：四框架都有 first-class 的 Prompt Chaining / Routing / Tool Use / Reflection / Multi-Agent。**没有任何一个**有 first-class 的 Learning / MCP-as-pattern / Prioritization / Exploration。生产中遇到这四个模式 = 自己写代码。
-5. **Cost 表只有 LangGraph 有**：F2 的 "Subagents 4 calls / Handoffs 3 calls / Skills 3 calls / Router 3 calls" 量化表，是四框架中唯一可以在 design time 拿来做决策的 cost 数据。建议本书读者在不知道选哪个 multi-agent 模式时直接抄这张表。
+1. **三种心智模型互斥**：LangGraph 是 node 改状态的 graph，AutoGen 是发 typed message 的 actor，CrewAI 是 role 执行 task 的 crew，ADK 是装 LlmAgent 叶子的 container。每翻译一个 pattern，得先告诉读者他现在站在哪种模型里。
+2. **Loop primitive 是最干净的分水岭**：只有 ADK 有专用 `LoopAgent`。LangGraph 拿 conditional edge 拼，AutoGen 拿 agent 重新发消息拼，CrewAI 没有 loop primitive。Pattern 4 / 12 / 17 / 18 都从 `LoopAgent`-style 结构里受益——iterative refinement 场景下 ADK 的独家优势就在这里。
+3. **Handoff 语义不互通**：LangGraph 的 handoff 是状态更新触发 conditional edge；AutoGen 的 handoff 是 `delegate_tool` 发到另一个 topic；CrewAI 的 handoff 是 manager 重新分派；ADK 的 handoff 是 `sub_agents` AutoFlow 转移或 `AgentTool` 调用。**cost、observability、resumability 完全不同**，本书每次用 "handoff" 这个词都要先讲清楚是在哪个框架语境下。
+4. **Pattern 覆盖不对称**：四框架都有 first-class 的 Prompt Chaining / Routing / Tool Use / Reflection / Multi-Agent。**没有任何一个**有 first-class 的 Learning / MCP-as-pattern / Prioritization / Exploration。生产里碰到这四个模式，等于得自己写代码。
+5. **Cost 表只有 LangGraph 有**：F2 那张 "Subagents 4 calls / Handoffs 3 calls / Skills 3 calls / Router 3 calls" 的量化表，是四框架里唯一能在 design time 拿来做决策的 cost 数据。读者拿不准选哪个 multi-agent 模式时，直接抄这张表就行。
 
 ---
 
 # 附录 C：阅读路径推荐
 
-这本手册有 21 章，没人会从头读到尾。下面是 5 条经过验证的阅读路径，按目标场景组织。每条路径列出**章节顺序、一句话理由、估计阅读时间**（按一章约 30 分钟、附录约 10 分钟估算）。最后一节是 "我遇到了 X" → 直接跳到 Y 章的快速索引。
+这本手册 21 章，没人会从头读到尾。下面 5 条阅读路径都验证过，按目标场景组织。每条路径列出**章节顺序、一句话理由、估计阅读时间**（一章按约 30 分钟、附录按约 10 分钟估算）。最后一节是 "我遇到了 X" → 直接跳到对应章节的快速索引。
 
 ---
 
 ## C.1 路径一：新手 — 第一次构建 agent
 
-**目标**：理解 agent 是什么、能跑通一个最小 demo、知道下一步该补什么。
+**目标**：弄清 agent 是什么、能跑通一个最小 demo、知道下一步该补什么。
 
 | 顺序 | 章节 | 一句话理由 |
 |---|---|---|
@@ -365,7 +365,7 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 
 ## C.2 路径二：production-ready — demo 已通，要上线
 
-**目标**：把 demo 变成可以放心给真实用户用的系统。重点是**接得住异常、有人兜底、护栏不越界**。
+**目标**：把 demo 变成可以放心交给真实用户的系统。重点是**接得住异常、有人兜底、护栏不越界**。
 
 | 顺序 | 章节 | 一句话理由 |
 |---|---|---|
@@ -384,7 +384,7 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 
 ## C.3 路径三：multi-agent — 多 agent 协作
 
-**目标**：把单 agent 拆成多 agent，知道何时该拆、怎么拆、怎么通信。
+**目标**：把单 agent 拆成多 agent，搞清楚什么时候该拆、怎么拆、怎么通信。
 
 | 顺序 | 章节 | 一句话理由 |
 |---|---|---|
@@ -403,7 +403,7 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 
 ## C.4 路径四：lifelong learning — 让 agent 越用越好
 
-**目标**：agent 不止做完任务，还能积累 skill、记住经验、跨 session 复用。Voyager [R10] 和 Generative Agents [R9] 是这条路径的标杆。
+**目标**：agent 不只是做完当前任务，还能积累 skill、记住经验、跨 session 复用。Voyager [R10] 和 Generative Agents [R9] 是这条路径的标杆。
 
 | 顺序 | 章节 | 一句话理由 |
 |---|---|---|
@@ -422,7 +422,7 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 
 ## C.5 路径五：优化已上线的 agent
 
-**目标**：agent 已经在生产跑，要降本、提质、加新能力。**评估先行**：没有数据就别动。
+**目标**：agent 已经在生产跑，想降本、提质、加新能力。**评估先行**——没有数据就别动。
 
 | 顺序 | 章节 | 一句话理由 |
 |---|---|---|
@@ -441,7 +441,7 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 
 ## C.6 症状索引 — "我遇到了 X" 直接跳 Y
 
-不知道按路径读？按下面表查就行。
+不想按路径读，下面这张表直接查就行。
 
 | 症状 | 直接读 | 配套 |
 |---|---|---|
@@ -472,7 +472,7 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 
 25 个 primary source，按类型分组。每条给出：**ID / 作者 / 标题 / 年份 / URL / 本手册引用章节 / 一句话评价**。
 
-末尾的 *Further reading* 列出 5 个没用上但值得深入的资源。
+末尾的 *Further reading* 列了 5 个没用上但值得深入的资源。
 
 ---
 
@@ -483,7 +483,7 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 - **Google Doc 预览**（4 页 TOC）：`01_raw/whitebook/W1_agentic_design_patterns_gulli.md`
 - **ColtMercer 社区衍生版 21-pattern summaries**：`01_raw/whitebook/W1_coltmercer_summaries.md`
 - **被本手册引用**：附录 A (整体 21 章 taxonomy), 全书的章节划分
-- **评价**：本手册的脊柱是 Gulli 这本书的 21 章 taxonomy。原书完整版是 Springer 商业版，公开预览只有 4 页 marketing shell，所以章节正文走我们自己的 25 个 source。**推荐读者购买原书**作为本手册的对照参考。
+- **评价**：本手册的骨架就是 Gulli 这本书的 21 章 taxonomy。原书完整版是 Springer 商业版，公开预览只有 4 页 marketing shell，所以章节正文走我们自己的 25 个 source。**建议读者买原书**作为本手册的对照参考。
 
 ---
 
@@ -493,55 +493,55 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 
 - URL：https://www.anthropic.com/research/building-effective-agents
 - **被本手册引用**：前言, Ch.1–7, 附录 A
-- **评价**：本手册关于 "workflow vs agent" 的根本区分来自这篇。5 个 pattern primitive (chaining / routing / parallelization / orchestrator-workers / evaluator-optimizer) 是 Part I + Part II 的骨架。**强制必读**。
+- **评价**：本手册 "workflow vs agent" 的根本区分来自这篇。5 个 pattern primitive（chaining / routing / parallelization / orchestrator-workers / evaluator-optimizer）撑起了 Part I 和 Part II 的骨架。**必读**。
 
 ### A2 — Anthropic. *Effective Context Engineering for AI Agents* (2025-09-29)
 
 - URL：https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
 - **被本手册引用**：Ch.8 Memory Management
-- **评价**：定义了"context engineering" 与 prompt engineering 的边界。memory pruning / 长时窗口经济学的当代标准。
+- **评价**：把 "context engineering" 和 prompt engineering 的边界讲清楚了。memory pruning 和长时窗口经济学的当代标准。
 
 ### A3 — Anthropic. *Writing Effective Tools for AI Agents* (2025-09)
 
 - URL：https://www.anthropic.com/engineering/writing-tools-for-agents
 - **被本手册引用**：Ch.5 Tool Use
-- **评价**：工程角度告诉你 tool 描述、错误信息、命名规则怎么写。比纯学术 ReAct paper 更有 practitioner 价值。
+- **评价**：从工程角度讲 tool 描述、错误信息、命名规则该怎么写。比纯学术的 ReAct paper 更有 practitioner 价值。
 
 ### A4 — Anthropic. *Code Execution with MCP* (2025-11-04)
 
 - URL：https://www.anthropic.com/engineering/code-execution-with-mcp
 - **被本手册引用**：Ch.10 MCP
-- **评价**：把 MCP 从"协议规范"推进到"code-first orchestration"。读懂这篇才知道 MCP 不只是"另一个 tool 协议"。
+- **评价**：把 MCP 从协议规范推到 code-first orchestration。读懂这篇，才知道 MCP 不只是另一个 tool 协议。
 
 ### A5 — Anthropic. *Equipping Agents with Skills* (2025-10)
 
 - URL：https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills
 - **被本手册引用**：Ch.9 Learning, Ch.16 Resource-Aware Optimization
-- **评价**：从 Anthropic 自家产品视角讲 skill abstraction — 与 Voyager [R10] 的学术 skill library 形成对照。
+- **评价**：从 Anthropic 自家产品视角讲 skill abstraction，正好和 Voyager [R10] 的学术 skill library 形成对照。
 
 ### O1 — OpenAI. *A Practical Guide to Building Agents* (PDF, 2025-03)
 
 - URL：https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf
 - **被本手册引用**：Ch.2 Routing, Ch.7 Multi-Agent, Ch.18 Guardrails
-- **评价**：OpenAI 官方的 single-agent loop / manager pattern / decentralized handoffs / guardrails 框架。与 A1 互补 — A1 偏 pattern primitive，O1 偏架构 archetype。
+- **评价**：OpenAI 官方版本的 single-agent loop / manager pattern / decentralized handoffs / guardrails 框架。和 A1 互补——A1 偏 pattern primitive，O1 偏架构 archetype。
 
 ### L1 — Weng, Lilian. *LLM Powered Autonomous Agents* (2023-06-23)
 
 - URL：https://lilianweng.github.io/posts/2023-06-23-agent/
 - **被本手册引用**：Ch.6 Planning, Ch.4 Reflection, Ch.8 Memory, Ch.5 Tool Use, 附录 A
-- **评价**：领域 canonical 综述。"Planning + Reflection + Memory + Tool Use" 四件套的命名定型基本来自这篇。**首读推荐**。
+- **评价**：领域 canonical 综述。"Planning + Reflection + Memory + Tool Use" 这四件套的命名基本就是从这里定下来的。**首读推荐**。
 
 ### N1 — Ng, Andrew. *Agentic Design Patterns Part 1* (DeepLearning.AI, 2024-03-27)
 
 - URL：https://www.deeplearning.ai/the-batch/issue-242/
 - **被本手册引用**：前言, Ch.4, Ch.5, Ch.6, Ch.7
-- **评价**：4-pattern 框架（Reflection / Tool Use / Planning / Multi-Agent）的最知名陈述。短小精悍，适合给非工程师同事入门。
+- **评价**：4-pattern 框架（Reflection / Tool Use / Planning / Multi-Agent）最知名的一份陈述。短小精悍，适合丢给非工程师同事入门。
 
 ### P1 — Schmid, Philipp. *Zero to One: Learning Agentic Patterns* (2025-05-05)
 
 - URL：https://www.philschmid.de/agentic-pattern
 - **被本手册引用**：Ch.1–Ch.7
-- **评价**：用 Gemini 代码示例把 A1 + N1 的概念实现一遍。**适合需要可运行代码的读者**作为入门参考。
+- **评价**：用 Gemini 代码示例把 A1 + N1 的概念逐个跑了一遍。**想要可运行代码的读者**可以拿它当入门参考。
 
 ---
 
@@ -551,49 +551,49 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 
 - URL：https://arxiv.org/abs/2210.03629
 - **被本手册引用**：Ch.5 Tool Use, Ch.17 Reasoning Techniques
-- **评价**：Tool use + reasoning 编织的原型论文。所有 framework 的 `create_react_agent` / agent loop 直接源于此。
+- **评价**：把 tool use 和 reasoning 编织起来的原型论文。所有 framework 里的 `create_react_agent` / agent loop 都是从这儿来的。
 
 ### R2 — Shinn, Noah et al. *Reflexion: Language Agents with Verbal Reinforcement Learning* (2023)
 
 - URL：https://arxiv.org/abs/2303.11366
 - **被本手册引用**：Ch.4 Reflection, Ch.9 Learning
-- **评价**：把 reflection 写进 episodic memory 形成 "verbal RL"。Self-Refine [R6] 的 in-context 版本。
+- **评价**：把 reflection 写进 episodic memory 形成 verbal RL。可以看成 Self-Refine [R6] 的 in-context 版本。
 
 ### R3 — Wang, Lei et al. *Plan-and-Solve Prompting* (2023)
 
 - URL：https://arxiv.org/abs/2305.04091
 - **被本手册引用**：Ch.6 Planning
-- **评价**："先规划再执行" 在 zero-shot 设置下的代表论文。比 CoT 更接近 agent 的运行结构。
+- **评价**：先规划再执行在 zero-shot 设置下的代表论文。比 CoT 更接近 agent 的运行结构。
 
 ### R4 — Yao, Shunyu et al. *Tree of Thoughts: Deliberate Problem Solving with Large Language Models* (2023)
 
 - URL：https://arxiv.org/abs/2305.10601
 - **被本手册引用**：Ch.3 Parallelization, Ch.6 Planning, Ch.17 Reasoning, Ch.21 Exploration
-- **评价**：树搜索 over thoughts。本手册 4 个章节都引用 — 因为它跨 parallel / planning / reasoning / exploration 四个 pattern 维度。
+- **评价**：树搜索 over thoughts。本手册有 4 个章节都引用它——因为它横跨 parallel、planning、reasoning、exploration 四个 pattern 维度。
 
 ### R5 — Schick, Timo et al. *Toolformer: Language Models Can Teach Themselves to Use Tools* (2023)
 
 - URL：https://arxiv.org/abs/2302.04761
 - **被本手册引用**：Ch.5 Tool Use, Ch.9 Learning
-- **评价**：self-supervised tool 学习的开山论文。今天的 fine-tune-for-tool-use pipeline 多是它的延伸。
+- **评价**：self-supervised tool 学习的开山论文。今天的 fine-tune-for-tool-use pipeline 大多是它的延伸。
 
 ### R6 — Madaan, Aman et al. *Self-Refine: Iterative Refinement with Self-Feedback* (2023)
 
 - URL：https://arxiv.org/abs/2303.17651
 - **被本手册引用**：Ch.4 Reflection
-- **评价**：generate → critique → refine 的最简洁陈述。ADK `LoopAgent` 的 Generator-and-Critic 直接是它的 architecture 化。
+- **评价**：generate → critique → refine 最简洁的一份陈述。ADK `LoopAgent` 的 Generator-and-Critic 直接就是它的 architecture 化。
 
 ### R7 — Wu, Qingyun et al. *AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation* (2023)
 
 - URL：https://arxiv.org/abs/2308.08155
 - **被本手册引用**：Ch.7 Multi-Agent, Ch.15 A2A
-- **评价**：AutoGen framework 的原始论文。读完才理解 AutoGen v0.4+ 为什么坚持 pub-sub actor 模型。
+- **评价**：AutoGen framework 的原始论文。读完才知道 AutoGen v0.4+ 为什么死磕 pub-sub actor 模型。
 
 ### R8 — Hong, Sirui et al. *MetaGPT: Meta Programming for a Multi-Agent Collaborative Framework* (2023)
 
 - URL：https://arxiv.org/abs/2308.00352
 - **被本手册引用**：Ch.7 Multi-Agent, Ch.6 Planning
-- **评价**：SOP-encoded 角色装配流水线。CrewAI 的 role + process 设计哲学在精神上接近 MetaGPT。
+- **评价**：SOP-encoded 的角色装配流水线。CrewAI 的 role + process 设计哲学在精神上和 MetaGPT 是一路。
 
 ---
 
@@ -603,13 +603,13 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 
 - URL：https://arxiv.org/abs/2304.03442
 - **被本手册引用**：Ch.8 Memory, Ch.9 Learning, Ch.11 Goal Setting
-- **评价**：memory stream + reflection + planning 三件套在 simulacra 中的完整闭环。memory pattern 教学最常被引用的论文。
+- **评价**：memory stream + reflection + planning 三件套在 simulacra 里跑出完整闭环。memory pattern 教学最常被引用的一篇。
 
 ### R10 — Wang, Guanzhi et al. *Voyager: An Open-Ended Embodied Agent with Large Language Models* (2023)
 
 - URL：https://arxiv.org/abs/2305.16291
 - **被本手册引用**：Ch.9 Learning, Ch.21 Exploration, Ch.8 Memory (skill as memory)
-- **评价**：lifelong learning + skill library 的标杆。任何想做 "agent 越用越好" 的人都要读。
+- **评价**：lifelong learning + skill library 的标杆。想做"agent 越用越好"的人都得读。
 
 ---
 
@@ -619,25 +619,25 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 
 - URL：https://langchain-ai.github.io/langgraph/concepts/agentic_concepts/
 - **被本手册引用**：Ch.1, Ch.2, Ch.3, Ch.4, Ch.5, Ch.6, Ch.13, Ch.19, 附录 B
-- **评价**：LangGraph workflow vs agent 区分、router / tool-calling / ReAct / planning / reflection 概念的官方陈述。
+- **评价**：LangGraph workflow 与 agent 的区分，以及 router / tool-calling / ReAct / planning / reflection 概念的官方陈述。
 
 ### F2 — LangGraph. *Multi-agent Systems* (官方文档)
 
 - URL：https://langchain-ai.github.io/langgraph/concepts/multi_agent/
 - **被本手册引用**：Ch.7, Ch.15, Ch.16 (cost table), 附录 B
-- **评价**：四种命名 multi-agent 模式 (Subagents / Handoffs / Skills / Router) 与**唯一的量化 cost 对比表**的出处。
+- **评价**：四种命名 multi-agent 模式（Subagents / Handoffs / Skills / Router）和**唯一一张量化 cost 对比表**的出处。
 
 ### F3 — AutoGen. *Multi-Agent Design Patterns Intro* (官方文档)
 
 - URL：https://microsoft.github.io/autogen/stable/user-guide/core-user-guide/design-patterns/intro.html
 - **被本手册引用**：Ch.1, Ch.4, Ch.7, Ch.15, Ch.21, 附录 B
-- **评价**：8 个 core pattern (sequential / group chat / handoffs / MoA / reflection / code exec 等) 的官方 catalog，含 pub-sub 代码示例。
+- **评价**：8 个 core pattern（sequential / group chat / handoffs / MoA / reflection / code exec 等）的官方 catalog，带 pub-sub 代码示例。
 
 ### F4 — CrewAI. *Processes* (官方文档)
 
 - URL：https://docs.crewai.com/en/concepts/processes
 - **被本手册引用**：Ch.1, Ch.2, Ch.6, Ch.7, 附录 B
-- **评价**：sequential vs hierarchical process 的官方说明。`consensual` process 已规划未实现 — 本附录提醒读者别等。
+- **评价**：sequential 与 hierarchical process 的官方说明。`consensual` process 已规划但还没实现——别等了。
 
 ---
 
@@ -647,7 +647,7 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 
 - URL：https://developers.googleblog.com/developers-guide-to-multi-agent-patterns-in-adk/
 - **被本手册引用**：Ch.1, Ch.2, Ch.3, Ch.4, Ch.7, Ch.13, 附录 B
-- **评价**：Google ADK 的 8 个 multi-agent 模式 (Sequential / Coordinator / Parallel / Hierarchical / Generator-and-Critic / Iterative Refinement / HITL / Composite) 的权威陈述。**Container-type 心智模型的源头**。
+- **评价**：Google ADK 的 8 个 multi-agent 模式（Sequential / Coordinator / Parallel / Hierarchical / Generator-and-Critic / Iterative Refinement / HITL / Composite）的权威陈述。**container-type 心智模型的源头**。
 
 ---
 
@@ -667,38 +667,38 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 
 ## D.8 Further reading（没用上，但相关）
 
-下面 5 个资源**没有进入本手册的 25 个 primary source**（理由：内容重复、产品页非 pattern 内容、或属于工具而非 pattern 文档），但对深入研究的读者非常有用。
+下面 5 个资源**没进本手册的 25 个 primary source**（理由：内容重复、产品页不是 pattern 内容、或者属于工具而非 pattern 文档），但想深入研究的读者会觉得很有用。
 
 ### FR1 — Gulli, Antonio. *Agentic Design Patterns: A Hands-On Guide* (Springer, 2025-12 print edition)
 
 - **购书链接**（待 Springer 上线）：搜索 ISBN 或 "Gulli Agentic Design Patterns"
 - **Save the Children 捐款说明**：Gulli 公开承诺将本书全部版税捐赠给 Save the Children；购书即支持儿童救助。
-- **推荐理由**：本手册的 21-章 taxonomy 来源。读完本手册想看原作者的完整叙事，去买这本。
+- **推荐理由**：本手册 21 章 taxonomy 的来源。读完本手册想看原作者的完整叙事，去买这本。
 
 ### FR2 — Anthropic. *Claude Agent SDK* (2025)
 
 - URL：https://docs.anthropic.com/claude/docs/claude-agent-sdk（路径待确认）
-- **推荐理由**：Anthropic 官方 agent SDK。把 A1-A5 的所有 engineering 实践代码化的最直接产品。如果用 Claude 系列，跳过 LangGraph 直接用它。
+- **推荐理由**：Anthropic 官方 agent SDK，把 A1-A5 里所有 engineering 实践直接代码化的产品。用 Claude 系列的话，跳过 LangGraph 直接用它就行。
 
 ### FR3 — OpenAI. *Agents SDK* (2025)
 
 - URL：https://github.com/openai/openai-agents-python
-- **推荐理由**：OpenAI 官方 agent SDK。Python 优先、与 GPT-5 / Responses API 深度集成。如果生态在 OpenAI，跳过 AutoGen 直接用它。
+- **推荐理由**：OpenAI 官方 agent SDK。Python 优先，和 GPT-5 / Responses API 深度集成。生态在 OpenAI 这边的话，跳过 AutoGen 直接用它就行。
 
 ### FR4 — LangChain Academy. *Introduction to LangGraph* (免费课程)
 
 - URL：https://academy.langchain.com/courses/intro-to-langgraph
-- **推荐理由**：LangGraph 团队官方的免费课程，视频 + 代码 + 作业完整。本手册 Ch.1–7 的 LangGraph 例子全部可以在课里找到可运行版本。
+- **推荐理由**：LangGraph 团队官方的免费课程，视频、代码、作业齐全。本手册 Ch.1–7 的 LangGraph 例子，课里都能找到可运行版本。
 
 ### FR5 — Anthropic. *Model Context Protocol Specification* (官方协议规范)
 
 - URL：https://modelcontextprotocol.io
-- **推荐理由**：Ch.10 MCP 的协议规范本体。手册讲 pattern，规范讲 wire format — 想自己写 MCP server 的人必读。
+- **推荐理由**：Ch.10 MCP 的协议规范本体。手册讲 pattern，规范讲 wire format——想自己写 MCP server 的人必读。
 
 ### FR6 — DeepLearning.AI. *Multi AI Agent Systems with crewAI* (短课)
 
 - URL：https://www.deeplearning.ai/short-courses/multi-ai-agent-systems-with-crewai/
-- **推荐理由**：CrewAI 官方与 DeepLearning.AI 合作的短课。配合 F4 文档使用，CrewAI 入门最快路径。
+- **推荐理由**：CrewAI 官方和 DeepLearning.AI 合作的短课。配合 F4 文档一起看，是 CrewAI 入门最快的一条路径。
 
 ---
 
@@ -716,7 +716,7 @@ Anthropic 在 *Building Effective Agents* [A1] 区分了两类系统：**workflo
 
 ## 后记
 
-本手册由 Claude Code 在 2026-05-24 一次会话中产出，遵循 /learn 六阶段流程（Discover → Fetch → Digest → Outline → Fill in → Refine）。共调用 25 个 primary sources，约 1.4MB 原始材料。
+本手册由 Claude Code 在 2026-05-24 一次会话里产出，走 /learn 六阶段流程（Discover → Fetch → Digest → Outline → Fill in → Refine）。共调用 25 个 primary sources，约 1.4MB 原始材料。
 
-21 模式分类与命名来自 Antonio Gulli《Agentic Design Patterns: A Hands-On Guide to Building Intelligent Systems》— 该书 2025 年 12 月由 Springer 出版，作者将印刷版稿酬全数捐赠 Save the Children。本手册仅借用其 21 章作为目录结构，所有内容来自其他公开的一手资料，不含书的原文。如需深入阅读 Gulli 书本身，建议通过正版渠道（Springer / Amazon / Apple Books）购买。
+21 模式的分类和命名来自 Antonio Gulli《Agentic Design Patterns: A Hands-On Guide to Building Intelligent Systems》——这本书 2025 年 12 月由 Springer 出版，作者把印刷版稿酬全数捐给了 Save the Children。本手册只借用其 21 章作为目录结构，所有内容来自其他公开的一手资料，不含书的原文。想读 Gulli 这本书本身，建议走正版渠道（Springer / Amazon / Apple Books）。
 

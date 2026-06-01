@@ -75,7 +75,7 @@
 
 2024 年到 2025 年之间，"agent" 这个词从科研黑话变成了所有 SaaS 路演的标配。每家厂商都在出 framework，每位 thought leader 都在列 pattern，但术语彼此打架，定义彼此漂移：Anthropic 说 "evaluator-optimizer"，OpenAI 说 "handoff"，Andrew Ng 说 "reflection"，学术圈说 "Self-Refine / Reflexion / CRITIC"——四个名字指着同一件事，背后却各自带着不同的隐含语义。
 
-对一个工程师而言，最大的痛苦不是不知道某个 pattern 怎么实现，而是不知道**自己看的两篇文章到底是不是在说同一个东西**。本手册的存在就是为了消除这种术语熵：用 21 个固定 slot 收纳已经在生产中验证过的模式，逐个标明它的别名、它最早的 paper、它在四大主流 framework 里的 primitive，以及它最容易踩坑的地方。
+对工程师来说，最大的痛苦不在某个 pattern 怎么实现，而在不知道自己看的两篇文章到底是不是在讲同一件事。这本手册想做的就是这件事：用 21 个固定 slot 把生产里验证过的模式收起来，每个模式标清楚它的别名、最早的 paper、在四大 framework 里对应的 primitive，还有最容易踩的坑。
 
 读完之后你应该能做到三件事：
 
@@ -123,11 +123,11 @@
 
 21 个模式可以沿这条主线分层排序：
 
-- **Part I 工作流模式**（Ch.1–3）：Prompt Chaining、Routing、Parallelization。控制流完全在代码里，LLM 只是被 orchestrate 的纯函数组件。这部分占了所有"看起来像 agent 的应用"中的 80%——而且大多数情况下它们就够了。
-- **Part II 自主行动模式**（Ch.4–7）：Reflection、Tool Use、Planning、Multi-Agent Collaboration。LLM 开始自己决定下一步：是否继续 iterate、调哪个 tool、把任务拆成几步、调用哪个其他 agent。这里的强大与脆弱是同一枚硬币的两面。
-- **Part III–V**（Ch.8–21）：状态与知识层、可靠性层、高级与运营。这些是横切关注点（cross-cutting concerns），既服务 workflow 也服务 agent，但在 agent 场景里更不可或缺。
+- **Part I 工作流模式**（Ch.1–3），Prompt Chaining、Routing、Parallelization。控制流完全在代码里，LLM 只是被 orchestrate 的纯函数组件。这部分占了所有"看起来像 agent 的应用"里的 80%，大多数情况下它们就够用了。
+- **Part II 自主行动模式**（Ch.4–7），Reflection、Tool Use、Planning、Multi-Agent Collaboration。LLM 开始自己决定下一步：要不要继续 iterate、调哪个 tool、把任务拆成几步、要不要叫别的 agent 进来。强大和脆弱在这里基本同源。
+- **Part III–V**（Ch.8–21），状态与知识层、可靠性层、高级与运营。这几层是横切关注点（cross-cutting concerns），workflow 和 agent 都用得上，agent 场景里尤其离不开。
 
-A2 给出的 mental check：**如果你能画出一张 nodes-and-edges 的图，每个 node 都是固定的 LLM call，每条 edge 都是确定的转移——那你做的是 workflow，不是 agent。Agent 的 graph 是运行时长出来的。**
+A2 给的 mental check 很简单：能画出一张 nodes-and-edges 的图、每个 node 是固定 LLM call、每条 edge 是确定转移，那是 workflow，不是 agent。agent 的 graph 是运行时长出来的。
 
 ## 0.4 一张图：复杂度阶梯
 
@@ -154,19 +154,19 @@ Level 5: Multi-Agent     (Manager pattern or Decentralized swarm)
 
 三条工程纪律：
 
-1. **不要跳级。** Level 1 没穷尽时不要上 Level 2；Level 3 没穷尽时不要上 Level 4。
-2. **每升一级，cost / latency / 不可预测性都翻倍以上**，而准确率提升通常是亚线性的。
-3. **Multi-agent 是逃生口不是入口。** O1 原话："Maximize a single agent's capabilities first... Don't jump to multi-agent prematurely." 实际经验是，当 prompt 长到 3000 字、tool 数 >15 且有明显语义重叠、或控制流出现深度嵌套 if/else 时，才考虑拆 agent。
+1. **不要跳级**，Level 1 没穷尽时别上 Level 2，Level 3 没穷尽时别上 Level 4。
+2. **每升一级，cost、latency、不可预测性都翻倍以上**，准确率的提升通常是亚线性的。
+3. **Multi-agent 是逃生口，不是入口**。O1 原话："Maximize a single agent's capabilities first... Don't jump to multi-agent prematurely." 实操上，prompt 长到 3000 字、tool 数过 15 且语义有明显重叠、或者控制流开始深度嵌套 if/else，才到考虑拆 agent 的时候。
 
-A1 的另一句金句也属于这一节：
+A1 还有一句也归在这一节：
 
 > "Maintain simplicity. Prioritize transparency. Carefully craft your agent-computer interface (ACI)." [A1]
 
-这三条不是建议，是设计哲学。每次写完一个新功能，回头审视它们三个有没有被违反——大多数 agent bug 都源于其中之一被悄悄破坏了。
+这三条算手册的设计哲学。每写完一个新功能回头看看三条有没有被破坏，多数 agent bug 都从其中某一条被悄悄违反开始。
 
 ## 0.5 命名重映射表
 
-这是本手册最 load-bearing 的一节。下表给出跨厂商的术语对照，每次你在某篇文章里看到左列任何一个名字时，可以立刻查到它实质是哪个 pattern。
+这一节比较重要，建议先翻一遍再往下读。下表是跨厂商的术语对照，遇到左列任何一个名字，能立刻查到它实质对应哪个 pattern。
 
 | 你看到的术语 | 实质是 | 出处 | 本手册章节 |
 |---|---|---|---|
@@ -219,17 +219,17 @@ A1 的另一句金句也属于这一节：
 - CrewAI 适合**团队成员不全是工程师**、希望用 role + task 这种偏自然语言的方式描述系统的场景；
 - ADK 适合**完全在 GCP 上**、希望少写 glue code 的团队。
 
-不存在"最好的 framework"——只存在与你团队 mental model 最贴合的 framework。A1 的暗示比这更激进：**很多 pattern 用 50 行 Python 就能写完，framework 反而会把底层 prompt 隐藏起来妨碍你 debug。** 在 prototype 阶段建议先不用 framework，等结构稳定再迁移。
+没有"最好的 framework"，只有跟你团队 mental model 最贴合的那个。A1 的暗示更激进一些：很多 pattern 用 50 行 Python 就能写完，framework 反而把底层 prompt 藏起来，debug 更难。prototype 阶段先不用 framework，结构稳定了再迁移。
 
 ## 0.6.5 给不同读者的具体建议
 
-**给 backend 工程师：** 你已经熟悉 RPC、queue、state machine——agent 系统对你而言只是把"确定性 RPC 接收方"换成了"非确定性 LLM 接收方"。你最容易低估的是非确定性带来的可观测性挑战：日志要做到能完整 replay 一次 agent 决策、能 diff 两次 prompt 的差异、能聚合 token 消耗到具体 user/session/feature 维度。先重点读 Ch.5（Tool Use 的 ACI 设计）、Ch.12（异常处理）、Ch.19（评估监控）。
+**给 backend 工程师**，你已经熟悉 RPC、queue、state machine，agent 系统对你来说只是把"确定性 RPC 接收方"换成了"非确定性 LLM 接收方"。最容易低估的是非确定性带来的可观测性挑战：日志得能完整 replay 一次 agent 决策、能 diff 两次 prompt 的差别、能把 token 消耗按 user / session / feature 维度聚合。先看 Ch.5（Tool Use 的 ACI 设计）、Ch.12（异常处理）、Ch.19（评估监控）。
 
-**给 ML 工程师：** 你已经熟悉 evals、ablation、prompt engineering——agent 系统对你而言把"single-call eval"扩展到了"trajectory eval"。你最容易低估的是工程纪律的重要性：80% 的 agent 失败不是模型不够强，是 tool 设计糟糕、context 管理糟糕、错误处理糟糕。先重点读 Ch.4（Reflection 的退化失败模式）、Ch.8（Memory 的 compaction 策略）、Ch.16（Resource 优化）。
+**给 ML 工程师**，你已经熟悉 evals、ablation、prompt engineering，agent 系统对你来说是把 single-call eval 扩展成 trajectory eval。最容易低估的是工程纪律：80% 的 agent 失败不是模型不够强，是 tool 设计糟糕、context 管理糟糕、错误处理糟糕。先看 Ch.4（Reflection 的退化失败模式）、Ch.8（Memory 的 compaction 策略）、Ch.16（Resource 优化）。
 
-**给 PM / 产品经理：** 你需要的是"什么时候用 agent，什么时候不用"的判断框架。前言的复杂度阶梯就是给你的——记住每升一级 cost 翻倍、可预测性减半。如果你的需求 90% 是固定流程 + 10% 边角，强烈建议 workflow + 人工兜底，不要被销售忽悠上 fully autonomous agent。
+**给 PM 和产品经理**，你需要的是"什么时候用 agent，什么时候不用"的判断框架。前言里的复杂度阶梯就是给你的——每升一级 cost 翻倍、可预测性减半。需求里 90% 是固定流程加 10% 边角的，强烈建议 workflow 加人工兜底，别被销售忽悠上 fully autonomous agent。
 
-**给学生 / 研究者：** B 类章节的 paper 引用是你的入口。可以倒着读：先看附录 D 的 paper 列表挑感兴趣的，看完原文回来看对应章节的工程转译，对比"研究者的语言"vs"工程师的语言"差距。
+**给学生和研究者**，B 类章节的 paper 引用是你的入口。可以倒着读：先翻附录 D 挑感兴趣的 paper，看完原文再回去看对应章节的工程转译，能直接对比"研究者的语言"和"工程师的语言"差在哪。
 
 ## 0.7 关于引用和数字
 
@@ -256,7 +256,7 @@ A1 的另一句金句也属于这一节：
 
 ---
 
-读到这里你已经知道这本手册是什么、为什么这么写、怎么读。接下来从 Part I 第一章开始——也是整个体系里最简单、最常被忽视、却最能解决实际问题的那个模式：**Prompt Chaining**。
+读到这里这本手册是什么、为什么这么写、怎么读，你已经清楚了。接下来从 Part I 第一章开始，整个体系里最简单、最常被忽视、却最能解决实际问题的那个模式：**Prompt Chaining**。
 
 
 ---

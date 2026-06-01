@@ -21,7 +21,7 @@
 
 **Prompt Chaining 是把一个复杂任务拆成固定的、线性的多个 LLM call，前一个 call 的输出喂给后一个 call 的输入，可选在中间插入 programmatic gate 做校验。** [A1, P1]
 
-控制流完全由代码决定，LLM 只是被 orchestrate 的纯函数组件——这是它属于 Part I "工作流模式" 的根本原因。
+控制流完全由代码决定，LLM 只是被 orchestrate 的纯函数组件，所以它归到 Part I 的"工作流模式"里。
 
 ## 1.2 动机：为什么不能用更简单的方式
 
@@ -29,17 +29,17 @@
 
 > "The main goal is to trade off latency for higher accuracy, by making each LLM call an easier task." [A1]
 
-直觉上，把多个 step 塞进一个 prompt（"先写大纲，再写正文，最后翻译"）应该更省 token、更省 latency。实际上：
+直觉上，把多个 step 塞进一个 prompt（先写大纲，再写正文，最后翻译）应该更省 token、更省 latency。实际跑下来：
 
-- **单 prompt 多任务**会让模型在不同子任务上互相抢 attention，每个子任务都做得平庸；
-- **单 prompt 多任务**很难做中间结果的校验——一旦大纲跑偏，整篇文章一起跑偏；
-- **单 prompt 多任务**让 debug 变成黑盒——你拿到的只有最终错误的输出，不知道是哪一步开始崩的。
+- 单 prompt 多任务会让模型在不同子任务上互相抢 attention，每个子任务都做得平庸；
+- 单 prompt 多任务很难做中间结果的校验，大纲跑偏整篇文章一起跑偏；
+- 单 prompt 多任务让 debug 变成黑盒，拿到的只有最终错误的输出，不知道是哪一步开始崩的。
 
-而 chaining 给了你三个东西：
+chaining 换回来三件事：
 
-1. **每步 prompt 都更短更聚焦**，单步准确率提升；
-2. **每两步之间可以插 gate**——code-level 校验、schema 校验、甚至再调一次 LLM 做 QA；
-3. **失败可以精确定位到具体某步**，重试也只重试那一步，不需要重跑整条链。
+1. 每步 prompt 更短更聚焦，单步准确率提上去；
+2. 每两步之间能插 gate——code-level 校验、schema 校验、甚至再调一次 LLM 做 QA；
+3. 失败能精确定位到具体某步，重试也只重试那一步，不用重跑整条链。
 
 代价是：latency 增加（多次 round trip）、token 增加（每步都要带前一步的输出）、累积误差（见 1.7）。这是个明确的 trade。
 
@@ -47,17 +47,17 @@ P1 的判断与 A1 一致：
 
 > "The output of one LLM call sequentially feeds into the input of the next LLM call." [P1]
 
-Schmid 还强调一个 A1 没有展开的点：每步之间的 I/O contract 应该是**结构化的**（JSON schema），而不是自然语言。理由见 1.7 第 3 条坑。
+Schmid 还强调一个 A1 没有展开的点：每步之间的 I/O contract 要走结构化（JSON schema），而不是自然语言。理由见 1.7 第 3 条坑。
 
 ### 1.2.1 一个反直觉的现象：链可以让"弱模型 + 多步"打败"强模型 + 单步"
 
-A1 没有把这点写成公式，但工程上反复观察到：在某些任务上，用 GPT-4o-mini 跑 3 步 chain 的端到端质量超过 GPT-4o 跑 1 步——而总成本反而更低。原因在于：
+A1 没有把这点写成公式，但工程上反复观察到：在某些任务上，用 GPT-4o-mini 跑 3 步 chain 的端到端质量超过 GPT-4o 跑 1 步，而总成本反而更低。原因有三层：
 
-- 强模型在长 prompt 上**也有 attention 稀释问题**——只是程度比弱模型轻；
-- 强模型在"一次性输出长结构化内容"时容易**漏字段、跳步骤**；
-- chain 把任务切小后，**模型能力的边际收益快速递减**——每步都简单到 mini 也能做对。
+- 强模型在长 prompt 上一样有 attention 稀释问题，只是程度比弱模型轻；
+- 强模型在"一次性输出长结构化内容"时容易漏字段、跳步骤；
+- chain 把任务切小后，模型能力的边际收益快速递减，每步都简单到 mini 也能做对。
 
-这是为什么"先试 chain 再考虑升级模型"在生产中常常比反过来更经济。每次想加预算时，先问：能不能多切一步？
+所以"先试 chain 再考虑升级模型"在生产里常常比反过来更经济。每次想加预算前先问一句：能不能多切一步？
 
 ## 1.3 核心结构
 
@@ -82,12 +82,12 @@ A1 没有把这点写成公式，但工程上反复观察到：在某些任务�
 
 四个关键元素：
 
-- **L1...Ln**：每个是一次 LLM call，使用独立的 system prompt 和 schema。
-- **gate**：programmatic check（不是 LLM），判断中间结果是否满足约束（如长度、schema、关键字段非空、与前一步一致性）。
-- **retry**：失败时的重试策略（常见：重新调当前 step 一次、用 fallback prompt 重调、降级到人工）。
-- **shared state**：在 Python 里通常是一个 dict 或 Pydantic model，每步读上一步写的字段、写自己产出的字段。
+- **L1...Ln**，每个是一次 LLM call，用独立的 system prompt 和 schema。
+- **gate**，programmatic check（不是 LLM），判断中间结果是否满足约束（长度、schema、关键字段非空、与前一步一致性等）。
+- **retry**，失败时的重试策略，常见做法是重新调当前 step 一次、换 fallback prompt 重调、或者降级到人工。
+- **shared state**，Python 里通常是一个 dict 或 Pydantic model，每步读上一步写的字段、写自己产出的字段。
 
-输入/输出契约用 JSON schema 是 P1 的强建议。每步定义 input schema 和 output schema，使用 OpenAI / Anthropic 的 structured output 功能强约束 LLM 输出格式。
+输入/输出契约用 JSON schema 是 P1 的强建议。每步定义 input schema 和 output schema，用 OpenAI / Anthropic 的 structured output 功能强约束输出格式。
 
 ## 1.4 最小示例
 
@@ -125,12 +125,12 @@ def write_localized_article(topic: str, target_lang: str) -> str:
     return translated
 ```
 
-注意几个细节：
+几处细节：
 
-- **每步都有明确 schema**，不依赖 LLM 自由发挥；
-- **gate 是 Python 代码不是 LLM**——LLM 不擅长 self-check 数量约束（见 Ch.4 self-evaluation blindness）；
-- **gate 失败只重做这一步**，不是重做整条链；
-- **prompt 只包含当前步需要的上下文**，不把 topic 一路带到最后一步——避免 context 漂移。
+- 每步都有明确 schema，不靠 LLM 自由发挥；
+- gate 是 Python 代码不是 LLM，LLM 不擅长 self-check 数量约束（见 Ch.4 self-evaluation blindness）；
+- gate 失败只重做这一步，不要重做整条链；
+- prompt 只包含当前步需要的上下文，不要把 topic 一路带到最后一步，避免 context 漂移。
 
 ## 1.5 框架对比
 
@@ -143,14 +143,14 @@ def write_localized_article(topic: str, target_lang: str) -> str:
 | **CrewAI** | `Process.sequential` | 定义 task list；crew 按 list 顺序执行；前一个 task 的输出通过 `task.context` 喂给下一个 | `crew = Crew(agents=my_agents, tasks=my_tasks, process=Process.sequential)` |
 | **Google ADK** | `SequentialAgent` + `output_key` | 用 `SequentialAgent` 容器包住一串 sub-agent；每个 agent 用 `output_key` 把输出写到 `session.state` 的具名 slot；下游 agent 在 `instruction` 里用 `{slot_name}` 引用 | `pipeline = SequentialAgent(name="PDFPipeline", sub_agents=[parser, extractor, summarizer])` |
 
-四种心智模型一句话点出区别：
+四种心智模型一句话点出差别：
 
-- **LangGraph**：链是 graph 里的 edge，state 是显式的载体——适合 infra 工程师；
-- **AutoGen**：没有 graph，agent 之间通过 async pub-sub 自然串起来——适合 actor model 思维；
-- **CrewAI**：最 prescriptive，几乎不需要写代码，list 顺序就是执行顺序——适合非工程师参与；
-- **ADK**：链生活在 typed container 里，state 是共享 whiteboard——适合喜欢"容器组合"风格的团队。
+- **LangGraph**，链是 graph 里的 edge，state 是显式载体，适合 infra 工程师；
+- **AutoGen**，没有 graph，agent 之间通过 async pub-sub 自然串起来，适合 actor model 思维；
+- **CrewAI**，最 prescriptive，几乎不用写代码，list 顺序就是执行顺序，适合非工程师参与；
+- **ADK**，链生活在 typed container 里，state 是共享 whiteboard，适合喜欢"容器组合"风格的团队。
 
-工程经验：如果你的链 < 5 步、不需要可视化、不需要持久化中间 state，**不用 framework，直接写 Python function 调用最干净**。A1 反复强调这一点：framework 引入的额外抽象层会遮蔽底层 prompt，调试反而困难。
+工程经验：链 < 5 步、不需要可视化、不需要持久化中间 state 的话，不要上 framework，直接写 Python function 调用最干净。A1 反复强调这一点：framework 引入的额外抽象层会遮蔽底层 prompt，调试反而困难。
 
 ### 1.5.1 不用 framework 的极简实现
 
@@ -175,24 +175,24 @@ def chain(topic: str) -> str:
     return c
 ```
 
-15 行代码，完整可跑。Anthropic [A1] 反复强调的"don't reach for framework first"在 chaining 这里最适用——chain 结构本身已经是最简单的 control flow，再加抽象只会增加 debug 成本。
+15 行代码，完整可跑。Anthropic [A1] 反复强调的 "don't reach for framework first" 在 chaining 这里最适用——chain 结构本身就是最简单的 control flow，再加抽象只会增加 debug 成本。
 
-什么时候才有理由上 framework？
+什么时候才有理由上 framework：
 
-- **多人协作 / 长期维护** → graph 可视化和 typed state 有沟通价值；
-- **需要 checkpoint / resume**（用户离线后续接） → LangGraph 的 checkpointer 帮你省工；
-- **chain 与 routing/parallelization 复杂组合** → graph 能给你 birds-eye 视图；
-- **跨语言部署** → 框架往往提供 server / SDK / observability 一站式集成。
+- 多人协作 / 长期维护——graph 可视化和 typed state 有沟通价值；
+- 需要 checkpoint / resume（用户离线后续接）——LangGraph 的 checkpointer 帮你省工；
+- chain 与 routing/parallelization 复杂组合——graph 能给你 birds-eye 视图；
+- 跨语言部署——框架往往提供 server / SDK / observability 一站式集成。
 
-否则 Python function 调用就够了。
+其他情况 Python function 调用就够了。
 
 ## 1.6 何时不该用
 
-- **任务真的就一步搞定。** 例如简单的"判断这段文本是否友善"——不要硬拆成 "理解 → 评估 → 输出"。
-- **需要动态分支。** 如果 step 2 要不要执行依赖 step 1 的内容，应该用 **Routing**（Ch.2）；如果分支结构本身是模型决定的，应该用 **Planning**（Ch.6）。
-- **步骤之间需要双向依赖。** Chaining 是单向的：L2 用 L1 的输出，但 L1 看不到 L2 的输出。如果你需要 L1 根据 L2 的结果回头修改自己——那是 **Reflection** loop（Ch.4），不是 chain。
-- **延迟极敏感的实时场景。** 每多一步 LLM call 增加 0.5-3 秒。如果是 voice assistant 这种秒级延迟敏感的场景，宁可用 1 个 long prompt 换 1 次 round trip。
-- **你只是想做并发，不需要顺序。** 用 **Parallelization**（Ch.3）。
+- **任务真的就一步搞定**。例如"判断这段文本是否友善"，不要硬拆成 "理解 → 评估 → 输出"。
+- **需要动态分支**。step 2 要不要执行依赖 step 1 的内容，用 **Routing**（Ch.2）；分支结构本身是模型决定的，用 **Planning**（Ch.6）。
+- **步骤之间需要双向依赖**。Chaining 是单向的，L2 用 L1 的输出，但 L1 看不到 L2 的输出。L1 要根据 L2 的结果回头修改自己，那是 **Reflection** loop（Ch.4），不是 chain。
+- **延迟极敏感的实时场景**。每多一步 LLM call 增加 0.5-3 秒。voice assistant 这种秒级延迟敏感的场景，宁可用 1 个 long prompt 换 1 次 round trip。
+- **你只是想做并发，不需要顺序**。用 **Parallelization**（Ch.3）。
 
 ## 1.7 常见坑（按危害排序）
 
@@ -211,11 +211,11 @@ def chain(topic: str) -> str:
 
 5 步以下还能用，5 步以上必须配套以下机制之一：
 
-- **每步 gate 校验**（程序化 / schema / LLM-as-judge），把单步准确率推到 95%+；
-- **关键步骤 self-consistency**（同一 prompt 跑 3 次取多数票，见 Ch.3 Voting）；
-- **退化为 Planning**（让 LLM 在中间根据情况决定是否继续）。
+- 每步 gate 校验（程序化 / schema / LLM-as-judge），把单步准确率推到 95%+；
+- 关键步骤 self-consistency（同一 prompt 跑 3 次取多数票，见 Ch.3 Voting）；
+- 退化为 Planning（让 LLM 在中间根据情况决定是否继续）。
 
-如果你发现自己在写一个 8 步以上的固定 chain，先暂停问自己：**这些步骤真的应该固定吗？还是其实应该让 LLM 来决定？** 如果是后者，你需要的是 Ch.6 而不是 Ch.1。
+如果你发现自己在写一个 8 步以上的固定 chain，先暂停问一句：这些步骤真的应该固定吗？还是其实应该让 LLM 来决定？后者要的是 Ch.6 而不是 Ch.1。
 
 ### 坑 2：错把分叉逻辑塞进 chaining → 应该用 Routing
 
@@ -240,35 +240,37 @@ def handle(user_msg):
 
 ### 坑 3：中间步骤不做 schema validation → 一步错全错
 
-如果 step 2 期望 step 1 输出一个 JSON list，但 step 1 偶尔输出散文——step 2 的 prompt 模板会注入失败、解析失败、或更糟，看似成功但生成胡言乱语。
+如果 step 2 期望 step 1 输出一个 JSON list，但 step 1 偶尔输出散文，step 2 的 prompt 模板会注入失败、解析失败，或者更糟——看似成功但生成胡言乱语。
 
 **对策：** 每步用 `response_format`（OpenAI）或 `tool_use` 强约束（Anthropic）或 Pydantic schema 校验输出。失败时立刻重试当前 step，不要让坏数据流入下游。
 
 ### 坑 4：把 LLM 用作纯转换器 → 其实应该用确定性代码
 
-经典案例：用 LLM 做 "把日期 '2025-05-24' 转换成 'May 24, 2025'"、"把驼峰命名转成下划线"、"把 markdown 表格转成 JSON"。
+经典案例：用 LLM 做"把日期 '2025-05-24' 转换成 'May 24, 2025'"、"把驼峰命名转成下划线"、"把 markdown 表格转成 JSON"。
 
 这些任务有确定性的程序解。用 LLM 会：
+
 - 偶尔出错（"May 24th, 2025" vs "May 24, 2025"）；
 - 慢 100-1000 倍；
 - 贵 1000-10000 倍。
 
-**对策：** 链里的每一步先问自己："这步必须用 LLM 吗？还是 `datetime.strftime` / `re.sub` / `json.loads` 就够？" 把能确定性化的步骤替换成 Python 函数——这不算 chaining 步骤，但能把 chaining 的有效深度大幅压短。
+**对策：** 链里的每一步先问自己：这步必须用 LLM 吗，`datetime.strftime` / `re.sub` / `json.loads` 是不是就够了？能确定性化的步骤换成 Python 函数，这一段不算 chaining 步骤，但能把 chaining 的有效深度大幅压短。
 
 ### 坑 5：上下文穿透 → 后面步骤被前面步骤的废话污染
 
 直觉做法是把前一步的完整输出作为下一步 prompt 的输入。但如果前一步输出 2000 字而下一步只需要其中一个字段——你在烧 token 也在分散 attention。
 
 **对策：**
+
 - 每步明确声明它消费哪些字段、产出哪些字段；
-- 用 schema 把 "我需要的字段" 显式 select 出来再传给下一步；
-- 把"完整中间状态" vs "下一步实际需要"分离——前者持久化到 store 做 debug，后者才进 prompt。
+- 用 schema 把"我需要的字段"显式 select 出来再传给下一步；
+- 把"完整中间状态"和"下一步实际需要"分离，前者持久化到 store 做 debug，后者才进 prompt。
 
 A2 的 attention budget 论点在这里直接适用：每个 token 都要为它的存在付租金。
 
 ### 坑 6：把异步任务做成同步 chain → 浪费可并发的机会
 
-不是所有 chain 步骤都必须串行。如果 step 3 和 step 4 都消费 step 2 的输出但**彼此独立**——它们应该并发，不该 chain。
+不是所有 chain 步骤都必须串行。step 3 和 step 4 都消费 step 2 的输出但彼此独立时，应该并发跑而不是串成 chain。
 
 ```python
 # bad: 串行
@@ -294,9 +296,9 @@ out3, out4 = await asyncio.gather(
 
 ## 1.7.5 调试 Prompt Chaining 的实用清单
 
-链跑出错误结果时，按下面顺序排查最有效（按命中率从高到低排序）：
+链跑出错误结果时，按下面顺序排查最有效（按命中率从高到低）：
 
-**1. 看每一步的中间输出。** 90% 的 chain bug 在打印中间步骤后立刻暴露。如果你没有可观测性把中间输出落盘——立刻加上，这比任何 framework 抽象都重要。最简单做法：
+**1. 看每一步的中间输出**。90% 的 chain bug 在打印中间步骤后立刻暴露。没有可观测性把中间输出落盘的话立刻加上，这比任何 framework 抽象都重要。最简单做法：
 
 ```python
 def llm_traced(prompt, step_name, **kw):
@@ -306,29 +308,29 @@ def llm_traced(prompt, step_name, **kw):
     return out
 ```
 
-**2. 找累积误差的源头。** 如果端到端准确率明显低于各步准确率乘积——某一步的输出格式可能在下一步被错误解析（看起来成功实际数据已损坏）。逐步对比 schema validation 的输出。
+**2. 找累积误差的源头**。端到端准确率明显低于各步准确率乘积时，某一步的输出格式可能在下一步被错误解析（看起来成功，数据其实已损坏）。逐步对比 schema validation 的输出。
 
-**3. 检查每一步的 token usage。** 如果某一步 token 突然飙升，意味着前面步骤把不必要的 context 透过来了。压缩或显式 select 字段。
+**3. 检查每一步的 token usage**。某一步 token 突然飙升，意味着前面步骤把不必要的 context 透过来了。压缩或显式 select 字段。
 
-**4. 把每步独立用真实数据 replay。** 不要在 chain 跑完后才看错——把每步抽出来用一组 fixture data 独立跑（这就是 unit test）。chain 是固定结构，每步都可以独立 eval。
+**4. 把每步独立用真实数据 replay**。别等 chain 跑完才看错，把每步抽出来用一组 fixture data 独立跑（就是 unit test）。chain 是固定结构，每步都可以独立 eval。
 
-**5. A/B test 单步改进。** 当怀疑某步的 prompt 有问题，固定其他步骤，只换该步 prompt，用 100 条历史数据跑两次对比 metric。如果只能整 chain 重跑——你没法做 attribution。
+**5. A/B test 单步改进**。怀疑某步的 prompt 有问题时，固定其他步骤，只换该步 prompt，用 100 条历史数据跑两次对比 metric。只能整 chain 重跑就没法做 attribution。
 
-**6. 检查 LLM 是否在某步默默拒绝。** 偶尔模型会输出 "I cannot help with that"——如果你的 schema 解析没特别处理这种情况，会得到一个空字段然后 downstream 莫名其妙。在每步都加 refusal detection。
+**6. 检查 LLM 是否在某步默默拒绝**。偶尔模型会输出 "I cannot help with that"——schema 解析没特别处理的话，会得到一个空字段然后 downstream 莫名其妙。在每步都加 refusal detection。
 
-**7. 看 latency 的分布而不是平均值。** chain 的 p50 latency 可能很好，p99 因为某一步偶发抖动炸到 30 秒。每步独立监控 p50 / p95 / p99，找出"经常最慢的那一步"是优化的第一目标。
+**7. 看 latency 的分布而不是平均值**。chain 的 p50 latency 可能很好，p99 因为某一步偶发抖动炸到 30 秒。每步独立监控 p50 / p95 / p99，找出"经常最慢的那一步"是优化的第一目标。
 
 ## 1.8 与其他模式的关系
 
-- **Prompt Chaining 是 Planning 的退化情形**——Planning（Ch.6）让 LLM 在运行时决定 step 序列，Chaining 是 step 序列预先固定的特例。当你的 chain 经常需要"根据上一步结果跳过某些步骤"时，就该升级到 Planning。
-- **Prompt Chaining 是 Reflection 的 backbone**——Reflection（Ch.4）本质是 "generate → critique → regenerate" 这条三步 chain 加上一个 loop。理解了 chaining 再去看 reflection，会发现后者只是多了一个 "until pass" 条件。
-- **Prompt Chaining 与 Parallelization 互补**——Chaining 是顺序（A 完成才能 B），Parallelization 是并发（A 和 B 同时）。复杂系统通常两者交替：先 parallel fan-out N 个分析，再 chain 出最终报告。
-- **Prompt Chaining 是 Routing 的下游**——Routing（Ch.2）只负责"分到哪个 handler"，handler 内部往往就是一条 chain。
-- **Prompt Chaining 受益于 structured output 和 Guardrails**——schema validation（Ch.18）就是 chain 上 gate 的一种特例。
+- **Prompt Chaining 是 Planning 的退化情形**。Planning（Ch.6）让 LLM 在运行时决定 step 序列，Chaining 是 step 序列预先固定的特例。chain 经常需要"根据上一步结果跳过某些步骤"时，该升级到 Planning。
+- **Prompt Chaining 是 Reflection 的 backbone**。Reflection（Ch.4）本质是 "generate → critique → regenerate" 这条三步 chain 加上一个 loop。理解 chaining 之后再看 reflection，无非多了一个 "until pass" 条件。
+- **Prompt Chaining 与 Parallelization 互补**。Chaining 是顺序（A 完成才能 B），Parallelization 是并发（A 和 B 同时）。复杂系统通常两者交替：先 parallel fan-out N 个分析，再 chain 出最终报告。
+- **Prompt Chaining 是 Routing 的下游**。Routing（Ch.2）只负责"分到哪个 handler"，handler 内部往往就是一条 chain。
+- **Prompt Chaining 受益于 structured output 和 Guardrails**。schema validation（Ch.18）是 chain 上 gate 的一种特例。
 
 ## 1.8.5 一个完整的生产级例子
 
-下面用一个 "文档审核 → 改写 → 合规检查 → 多语言发布" 的真实场景，把这一章学到的东西串起来。
+下面用一个"文档审核 → 改写 → 合规检查 → 多语言发布"的真实场景，把这一章的东西串起来。
 
 业务需求：营销团队提交一段产品文案 → 系统自动改写到品牌口吻 → 检查是否合规（无夸大、无禁词）→ 翻译成 5 种语言 → 写入 CMS。
 
@@ -348,8 +350,8 @@ def publish(text):
 
 - 4 个任务挤一个 prompt，每个都做得平庸；
 - 输出是 JSON 但 LLM 经常漏掉某个字段；
-- 任意一步出错（如翻译只翻 3 种）整个失败；
-- 合规检查与改写在同一次 call 里——LLM 倾向于"既然我改写了那肯定合规"，自己审自己绝不可信。
+- 任意一步出错（翻译只翻 3 种）整个失败；
+- 合规检查与改写在同一次 call 里，LLM 倾向于"既然我改写了那肯定合规"，自己审自己绝不可信。
 
 Chaining 版本：
 
@@ -392,17 +394,17 @@ def publish(text: str, langs: list[str]) -> dict:
 
 这个版本展示了 chaining 的所有要点：
 
-- **每步独立 schema** → 错位立刻可见；
-- **gate 是 Python 代码**（长度检查 + 合规 verdict 分流）；
-- **不让 LLM 自审**（改写和合规是两个独立的 call）；
-- **不必要的步骤用纯代码**（CMS 写入）；
-- **chain 在 step 3 自然分叉到 parallelization** → 两个模式组合用。
+- 每步独立 schema，错位立刻可见；
+- gate 是 Python 代码（长度检查 + 合规 verdict 分流）；
+- 不让 LLM 自审（改写和合规是两个独立的 call）；
+- 不必要的步骤用纯代码（CMS 写入）；
+- chain 在 step 3 自然分叉到 parallelization，两个模式组合用。
 
-Step 数量是 4，远低于"5 步以上累积误差陷阱"。每步又用 Sonnet 这种强模型，单步准确率应当 95%+，端到端约 0.95^3 ≈ 86%——剩余 14% 由合规 gate 兜住转人工。这是一个可以直接上线的设计。
+Step 数量是 4，远低于"5 步以上累积误差陷阱"。每步又用 Sonnet 这种强模型，单步准确率应当 95%+，端到端约 0.95^3 ≈ 86%——剩余 14% 由合规 gate 兜住转人工。可以直接上线的设计。
 
 ## 1.9 一句话总结
 
-**Prompt Chaining 是 agent 工程的"汇编语言"——简单、可预测、便宜，绝大多数所谓 agent 应用，本质上就是一条带 gate 的 prompt chain。** 在你考虑任何更复杂的模式之前，先问自己：能不能用 chain 解决？大多数情况答案是能。
+**Prompt Chaining 是 agent 工程的"汇编语言"——简单、可预测、便宜，绝大多数所谓 agent 应用，本质上就是一条带 gate 的 prompt chain。** 在考虑任何更复杂的模式之前，先问一句：能不能用 chain 解决？大多数情况答案是能。
 
 ---
 
@@ -412,7 +414,7 @@ Step 数量是 4，远低于"5 步以上累积误差陷阱"。每步又用 Sonne
 
 **Routing 是用一个 classifier（LLM 或传统模型）检查输入，把它 dispatch 到 N 个专门 handler 中的一个；每个 handler 有自己的 prompt、model、tool 配置。** [A1, P1, O1]
 
-形式上极简，但藏着两个工程意图：**关注点分离**（每个 handler 只优化自己那类输入）和 **成本分层**（简单输入用便宜模型，复杂输入才用贵模型）。
+形式上极简，藏着两个工程意图：关注点分离（每个 handler 只优化自己那类输入），以及成本分层（简单输入用便宜模型，复杂输入才用贵模型）。
 
 ## 2.2 动机：为什么不能用更简单的方式
 
@@ -423,29 +425,29 @@ Step 数量是 4，远低于"5 步以上累积误差陷阱"。每步又用 Sonne
 如果问退款，按 Z 处理；如果问营业时间，按 W 处理；如果……
 ```
 
-这种 prompt 在前 3 个意图覆盖时还能工作，意图加到 8 个以上必然崩坏，原因 A1 一针见血：
+这种 prompt 在前 3 个意图覆盖时还能工作，意图加到 8 个以上必然崩坏。A1 一针见血：
 
 > "Without this workflow, optimizing for one kind of input can hurt performance on other inputs." [A1]
 
 具体表现：
 
-- **Prompt bloat**：每加一个新意图，全局 prompt 增长，所有意图的 attention 都被稀释；
-- **Optimization conflict**：调 prompt 让账单更准，技术答疑变差；调回去技术好了，账单又烂；
-- **Cost waste**：所有请求不论复杂度都跑同一个模型——简单意图用 Sonnet 是浪费，复杂意图用 Haiku 是赌运气；
-- **Tool overload**：所有 handler 的 tool 都暴露给 LLM，相似 tool 互相争抢调用。
+- **Prompt bloat**，每加一个新意图，全局 prompt 增长，所有意图的 attention 都被稀释；
+- **Optimization conflict**，调 prompt 让账单更准，技术答疑变差；调回去技术好了，账单又烂；
+- **Cost waste**，所有请求不论复杂度都跑同一个模型，简单意图用 Sonnet 是浪费，复杂意图用 Haiku 是赌运气；
+- **Tool overload**，所有 handler 的 tool 都暴露给 LLM，相似 tool 互相争抢调用。
 
 Routing 把这些问题一刀切开。每个 handler 是独立的子系统：
 
-- 独立 prompt（可以针对该意图深度优化）；
+- 独立 prompt，可以针对该意图深度优化；
 - 独立模型（cost-tiering：A1 明确把 "Haiku for easy queries, Sonnet for hard" 列为 Routing 的二号动机）；
-- 独立 tool 集（不暴露不相关 tool）；
-- 独立评估（每个 handler 有自己的 eval set）。
+- 独立 tool 集，不暴露不相关 tool；
+- 独立评估，每个 handler 有自己的 eval set。
 
 P1 补充了一个 routing 与 chaining 的关键差异：
 
 > "An initial LLM acts as a router, classifying the user's input and directing it to the most appropriate specialized task or LLM... the selected agent 'takes over' the request." [P1]
 
-注意 "takes over"——routing **不做** 合成回写。Router 决定去哪，然后 handler 自己负责整个响应；不像 orchestrator-workers（Ch.6）那样还要把 worker 结果汇总。这是 routing 与 planning 的根本区别。
+注意 "takes over"——routing 不做合成回写。Router 决定去哪，handler 自己负责整个响应，不像 orchestrator-workers（Ch.6）那样还要把 worker 结果汇总。routing 与 planning 的根本区别就在这里。
 
 ## 2.3 核心结构
 
@@ -479,11 +481,11 @@ P1 补充了一个 routing 与 chaining 的关键差异：
 
 三种 router 实现，从便宜到准确：
 
-1. **规则 router**：关键字、正则、URL pattern。延迟近 0，但只覆盖能枚举的情况。
-2. **Embedding NN router**：把 query embed 后与每个 intent 的 prototype embedding 做 cosine，取 top-1。延迟 ~50ms，便宜，对训练数据敏感。
-3. **LLM classifier router**：让 LLM 输出 intent 标签。最贵但最灵活，处理 paraphrase 和长尾意图最好。生产中常用 Haiku / GPT-4o-mini / Gemini Flash 这一档。
+1. **规则 router**，关键字、正则、URL pattern。延迟近 0，但只覆盖能枚举的情况。
+2. **Embedding NN router**，把 query embed 后与每个 intent 的 prototype embedding 做 cosine，取 top-1。延迟 ~50ms，便宜，对训练数据敏感。
+3. **LLM classifier router**，让 LLM 输出 intent 标签。最贵但最灵活，处理 paraphrase 和长尾意图最好。生产中常用 Haiku / GPT-4o-mini / Gemini Flash 这一档。
 
-实际系统经常**三种叠用**：规则先过明显 case，embedding 拦截高频意图，LLM 兜底剩余的。
+实际系统经常三种叠用：规则先过明显 case，embedding 拦截高频意图，LLM 兜底剩余的。
 
 ## 2.4 最小示例
 
@@ -510,12 +512,12 @@ def route(user_msg: str) -> str:
     return handler(user_msg, model=model)
 ```
 
-10 行代码涵盖 routing 的全部精髓。注意：
+10 行代码涵盖 routing 的全部精髓。几处细节：
 
-- **Router 用 Haiku（cheap fast）**，handler 才用 Sonnet。如果 router 本身用 Sonnet，你只是付出 routing 的延迟没有获得 routing 的成本优化。
-- **fallback 是 explicit 的** `ROUTES.get(intent, ROUTES["general"])`——见坑 1。
-- **classifier prompt 限定输出集**（"exactly one of: billing, tech, general"）+ `max_tokens=5` 强约束。否则 LLM 容易输出 "I think this is about billing because..."。
-- Handler 之间**没有 cross talk**——routing 决策后控制权完全移交。
+- Router 用 Haiku（cheap fast），handler 才用 Sonnet。router 本身用 Sonnet 的话，你只是付出 routing 的延迟没有获得 routing 的成本优化。
+- fallback 写成 explicit 的 `ROUTES.get(intent, ROUTES["general"])`，见坑 1。
+- classifier prompt 限定输出集（"exactly one of: billing, tech, general"）加 `max_tokens=5` 强约束，否则 LLM 容易输出 "I think this is about billing because..."。
+- Handler 之间没有 cross talk，routing 决策后控制权完全移交。
 
 ## 2.5 框架对比
 
@@ -530,15 +532,15 @@ def route(user_msg: str) -> str:
 
 四种心智模型差异：
 
-- **LangGraph** 的 routing 是**显式代码**：你自己写 dispatch function，graph 看得见全部分支；
-- **AutoGen** 和 **ADK** 都让 LLM 来 delegate，但 AutoGen 通过 publish 到 topic 实现 routing，ADK 是 in-place 移交执行——前者更适合分布式，后者更适合单进程；
-- **CrewAI** 的 hierarchical 把 manager 自己变成一个 agent，**每一回合都重新规划**——比静态 routing 灵活，但成本和延迟都高一档。
+- **LangGraph** 的 routing 是显式代码，自己写 dispatch function，graph 看得见全部分支；
+- **AutoGen** 和 **ADK** 都让 LLM 来 delegate，但 AutoGen 通过 publish 到 topic 实现 routing，ADK 是 in-place 移交执行，前者更适合分布式，后者更适合单进程；
+- **CrewAI** 的 hierarchical 把 manager 自己变成一个 agent，每一回合都重新规划，比静态 routing 灵活，但成本和延迟都高一档。
 
 工程经验：
 
-- **如果你的意图集稳定且数量少（< 20）**，用 LangGraph 风格的 explicit routing——可观测性最好；
-- **如果意图集会动态扩展**（新增 specialist 不应该改 router 代码），用 ADK / AutoGen 风格的 LLM delegation——可扩展性最好；
-- **不要在 prototype 阶段用 CrewAI hierarchical 做 routing**——manager 每回合 LLM 调用太贵，等你确定确实需要"动态再规划"再升级。
+- 意图集稳定且数量少（< 20）的话，用 LangGraph 风格的 explicit routing，可观测性最好；
+- 意图集会动态扩展（新增 specialist 不应该改 router 代码）的话，用 ADK / AutoGen 风格的 LLM delegation，可扩展性最好；
+- prototype 阶段不要用 CrewAI hierarchical 做 routing，manager 每回合 LLM 调用太贵，等确定确实需要"动态再规划"再升级。
 
 ### 2.5.1 选 router 类型的决策树
 
@@ -565,15 +567,15 @@ def route(user_msg: str) -> str:
 └── 否 → 普通 routing
 ```
 
-实际经验：90% 的中等规模 SaaS（QPS 10-200，意图数 5-15）最适合**规则 + LLM classifier 混合**——规则覆盖 80% 高频 case，LLM 兜底剩余。embedding router 只在 QPS 上千且分类需要语义相似性时才划算。
+实际经验：90% 的中等规模 SaaS（QPS 10-200，意图数 5-15）最适合规则 + LLM classifier 混合——规则覆盖 80% 高频 case，LLM 兜底剩余。embedding router 只在 QPS 上千且分类需要语义相似性时才划算。
 
 ## 2.6 何时不该用
 
-- **所有路径处理方式相同。** Routing 的前提是 "different handlers have different behavior"。如果只是不同 prompt template，用 Prompt Chaining 的 if-else 即可。
-- **下游 specialist 少于 2 个。** 一个 specialist 不需要 router。
-- **意图边界模糊到无法清晰分类。** 例如"用户问的可能同时涉及账单和技术"——这种情况要么用 Multi-label routing（输出意图集合），要么直接上 Planning（Ch.6）让 LLM 自己规划。
-- **延迟极敏感且分类成本无法摊销。** Router 增加一次 LLM call 的延迟。如果 handler 本身只需要 1 次 call，多加 1 次 router call 让总延迟翻倍——这种情况要么用 embedding router 把分类降到 <50ms，要么取消 routing 让 handler 自己识别意图。
-- **意图与执行严重耦合。** 如果识别意图本身需要先做一些操作（如先查数据库才能知道用户是哪类客户），不能用 routing——你需要的是 Agent 模式让 LLM 边做边定。
+- **所有路径处理方式相同**。Routing 的前提是 "different handlers have different behavior"。只是不同 prompt template 的话，用 Prompt Chaining 的 if-else 即可。
+- **下游 specialist 少于 2 个**。一个 specialist 不需要 router。
+- **意图边界模糊到无法清晰分类**。例如"用户问的可能同时涉及账单和技术"，这种情况要么用 Multi-label routing（输出意图集合），要么直接上 Planning（Ch.6）让 LLM 自己规划。
+- **延迟极敏感且分类成本无法摊销**。Router 增加一次 LLM call 的延迟。handler 本身只需要 1 次 call 时，多加 1 次 router call 让总延迟翻倍，这种情况要么用 embedding router 把分类降到 <50ms，要么取消 routing 让 handler 自己识别意图。
+- **意图与执行严重耦合**。识别意图本身需要先做一些操作（先查数据库才能知道用户是哪类客户）时，不能用 routing，要用 Agent 模式让 LLM 边做边定。
 
 ## 2.7 常见坑（按危害排序）
 
@@ -595,9 +597,9 @@ handler, model = ROUTES[intent]
 
 ### 坑 2：Router 用了过强的模型 → routing 的成本优势消失
 
-如果 router 用 Sonnet 而 handler 也用 Sonnet，你只是为每个请求多付一次 Sonnet 钱，没省任何成本。Router 的设计目标就是**便宜 + 快 + 在窄范围分类任务上够准**——通常 Haiku / GPT-4o-mini / Gemini Flash 就够。
+router 用 Sonnet 而 handler 也用 Sonnet，你只是为每个请求多付一次 Sonnet 钱，没省任何成本。Router 的设计目标就是便宜 + 快 + 在窄范围分类任务上够准，通常 Haiku / GPT-4o-mini / Gemini Flash 就够。
 
-**实测经验：** 让 Haiku 做 5 类意图分类，准确率通常 95%+；让 GPT-4o-mini 做 10 类意图分类，准确率通常 90%+。如果你的分类准确率低于 90%，先优化 prompt（加 few-shot 示例）而不是换更贵的模型。
+**实测经验：** 让 Haiku 做 5 类意图分类，准确率通常 95%+；让 GPT-4o-mini 做 10 类意图分类，准确率通常 90%+。分类准确率低于 90% 时，先优化 prompt（加 few-shot 示例）而不是换更贵的模型。
 
 ### 坑 3：把"分类"和"执行"耦合在一起做 → 违反关注点分离
 
@@ -611,19 +613,20 @@ If about tech, answer about tech.
 User: {user_msg}""", model="claude-sonnet-4")
 ```
 
-这等价于"用一个万能 prompt"——前面 2.2 列举的所有问题都会出现。
+这等价于"用一个万能 prompt"，前面 2.2 列举的所有问题都会出现。
 
-**对策：** 严格分两步：先用便宜模型分类，再 dispatch 到专门 handler。两步分离也让你可以**独立替换**——升级模型时分别考虑 router 和 handler 是不是要升级。
+**对策：** 严格分两步，先用便宜模型分类，再 dispatch 到专门 handler。两步分离也让你能独立替换，升级模型时分别考虑 router 和 handler 是不是要升级。
 
 ### 坑 4：新增 specialist 需要改 router 代码 → 不可扩展
 
 如果每加一个 specialist 都要：
+
 1. 改 router 的 prompt（加新 intent label）；
 2. 改 ROUTES dict（加新映射）；
 3. 改 fallback 逻辑（确保旧 client 不会卡死）；
 4. 重新跑 eval（确保不影响旧 intent 准确率）；
 
-那 routing 就成了 ops 瓶颈。
+routing 就成了 ops 瓶颈。
 
 **对策（capability registry 模式）：**
 
@@ -650,28 +653,28 @@ def route(user_msg: str) -> str:
 
 ### 坑 5：Multi-intent 输入被强行单选 → 答非所问
 
-用户说："我账单上多收了 50 块，而且 app 一直崩。"——账单 + 技术两个意图。如果 router 强行选 "billing"，technical 部分就被吞了。
+用户说："我账单上多收了 50 块，而且 app 一直崩。"——账单 + 技术两个意图。router 强行选 "billing"，technical 部分就被吞了。
 
 **对策：**
 
 - 单 intent 模式：classifier prompt 显式告诉 LLM "if multiple, pick the most urgent"，并在响应里告知用户 "Your tech issue will be handled separately"；
-- Multi-label 模式：classifier 输出 list，由 orchestrator 决定串行或并行处理（这时其实你需要 Ch.6 Planning 而非纯 Routing）。
+- Multi-label 模式：classifier 输出 list，由 orchestrator 决定串行或并行处理（这时其实需要的是 Ch.6 Planning 而非纯 Routing）。
 
 ### 坑 6：Router 和 handler 用同一个 model context → 副作用泄漏
 
-如果 router 和 handler 共用一个 conversation context（同一个 message list），handler 会看到 router 内部的思考（"This looks like billing..."），这可能：
+router 和 handler 共用一个 conversation context（同一个 message list）时，handler 会看到 router 内部的思考（"This looks like billing..."），后果有三层：
 
 - 引导 handler 也用 router 的风格说话；
 - 浪费 token；
-- 暴露内部决策给 user（如果 handler 不小心引用 history）。
+- 暴露内部决策给 user（handler 不小心引用 history 时）。
 
 **对策：** Router 用独立的、短的 context（只看 user 当前 message）；handler 用自己专属的、完整的 conversation context。
 
 ### 坑 7：Embedding router 的 prototype 过时 → 静默劣化
 
-Embedding router 依赖每个 intent 的 prototype embedding。如果产品迭代加了新功能，但 prototype 没更新——新意图会被错误分到最相近的旧意图，且**没有任何报错**。
+Embedding router 依赖每个 intent 的 prototype embedding。产品迭代加了新功能、prototype 没更新的话，新意图会被错误分到最相近的旧意图，而且没有任何报错。
 
-**对策：** 定期（如每月）拿新数据 sample 跑一遍 embedding router，对照 LLM router 的判断做 diff；diff 增大就触发 prototype 重计算。
+**对策：** 定期（每月）拿新数据 sample 跑一遍 embedding router，对照 LLM router 的判断做 diff；diff 增大就触发 prototype 重计算。
 
 ### 坑 8：Classifier 的 prompt 写成开放问句 → 输出不受限
 
@@ -681,7 +684,7 @@ Embedding router 依赖每个 intent 的 prototype embedding。如果产品迭�
 intent = llm(f"What is this user asking about? {user_msg}")
 ```
 
-LLM 会回答 "They're asking about a billing issue regarding their recent invoice and..."——一段散文。你后面无法 dict lookup。
+LLM 会回答 "They're asking about a billing issue regarding their recent invoice and..."——一段散文，后面没法 dict lookup。
 
 正确写法：
 
@@ -701,7 +704,7 @@ Label:""",
 )
 ```
 
-要素：(1) 显式列出允许的 label；(2) "output the label and nothing else"；(3) `max_tokens` 限到 5；(4) `stop_sequences` 截断多余内容。这四条加完后 LLM 几乎不可能输出散文。
+四个要素：显式列出允许的 label，"output the label and nothing else"，`max_tokens` 限到 5，`stop_sequences` 截断多余内容。四条加完后 LLM 几乎不可能输出散文。
 
 更进一步可以用 structured output：
 
@@ -717,7 +720,7 @@ intent: Intent = llm_structured(prompt, response_model=Intent)
 
 ### 坑 9：Routing 决策没有 audit trail → 出了 bug 不知道为什么分错
 
-线上某个 user 投诉"我问退款怎么被分到了技术支持"——你打开日志只看到最终响应，没有 router 的判断依据。无法 debug，无法回归测试。
+线上某个 user 投诉"我问退款怎么被分到了技术支持"，打开日志只看到最终响应，没有 router 的判断依据。没法 debug，没法回归测试。
 
 **对策：** 每次 routing 决策都记录到结构化日志：
 
@@ -734,27 +737,27 @@ log_routing(
 )
 ```
 
-定期 sample 这些日志做 offline eval：拿过去一周的 routing 决策，找一个更强的 LLM 重新判一遍 ground truth，统计 disagreement rate。如果 disagreement > 5%，考虑改 prompt 或换 router 模型。
+定期 sample 这些日志做 offline eval：拿过去一周的 routing 决策，找一个更强的 LLM 重新判一遍 ground truth，统计 disagreement rate。disagreement > 5% 就考虑改 prompt 或换 router 模型。
 
 ### 坑 10：Cost-tiering 时 router 自己变成单点瓶颈
 
-如果你为了省钱把 80% 流量分到 cheap handler、20% 分到 expensive handler——但 router 本身每次都要 1 次 LLM call——router 的总成本可能反而成了大头（特别是当你的 cheap handler 也只需要 1-2 次 call 时）。
+为了省钱把 80% 流量分到 cheap handler、20% 分到 expensive handler，但 router 本身每次都要 1 次 LLM call，router 的总成本可能反而成了大头（特别是当 cheap handler 也只需要 1-2 次 call 时）。
 
 **对策：**
 
-- **Embedding router** 替代 LLM router：~50ms / ~$0.0001 per query；
-- **Rule + LLM 混合**：80% 流量被规则一击命中（0 token），剩余 20% 才走 LLM classifier；
-- **Caching router decisions**：相同 user_msg 的 hash → intent 缓存 24h，大幅降低 router 成本。
+- Embedding router 替代 LLM router：~50ms / ~$0.0001 per query；
+- Rule + LLM 混合：80% 流量被规则一击命中（0 token），剩余 20% 才走 LLM classifier；
+- Caching router decisions：相同 user_msg 的 hash → intent 缓存 24h，大幅降低 router 成本。
 
-实际经验：一个高流量客服系统加了 router cache 后，router 部分的 LLM cost 降了 70%——大量用户问的是高频重复问题。
+实际经验：一个高流量客服系统加了 router cache 后，router 部分的 LLM cost 降了 70%，大量用户问的是高频重复问题。
 
 ## 2.8 与其他模式的关系
 
-- **Routing 与 Handoff 的关系**：当 receiver 是另一个 agent 而不是固定 handler 时，routing 就成了 **Handoff**（Ch.15）。OpenAI [O1] 明确把 handoff 定义为 "routing where the receiver is itself an agent"。两者结构一致，但 handoff 还会**transfer conversation state**——routing 通常只 transfer the request。
-- **Routing 是 Multi-Agent 的入口**：在 Manager pattern（Ch.7）中，manager agent 内部往往就是一个 router——决定把任务交给哪个 specialist agent。
-- **Routing vs Planning**：Routing 处理"一个输入分到一个 handler"，Planning 处理"一个输入拆成多步、可能涉及多个 handler"。简单的二分法：如果输入 → 1 个 specialist 能搞定，用 Routing；如果输入 → 需要 ≥ 2 个 specialist 配合，用 Planning。
-- **Routing 与 Parallelization**：Multi-label routing 的下游可以是 Parallelization（Ch.3）——把多个 intent 同时分给对应 handler 并发执行，最后聚合。
-- **Routing 与 Guardrails**：Guardrails（Ch.18）经常作为 routing 的特殊 case 实现——router 把"违规输入"路由到 refusal handler。
+- **Routing 与 Handoff 的关系**：receiver 是另一个 agent 而不是固定 handler 时，routing 就成了 **Handoff**（Ch.15）。OpenAI [O1] 明确把 handoff 定义为 "routing where the receiver is itself an agent"。两者结构一致，但 handoff 还会 transfer conversation state，routing 通常只 transfer the request。
+- **Routing 是 Multi-Agent 的入口**：在 Manager pattern（Ch.7）中，manager agent 内部往往就是一个 router，决定把任务交给哪个 specialist agent。
+- **Routing vs Planning**：Routing 处理"一个输入分到一个 handler"，Planning 处理"一个输入拆成多步、可能涉及多个 handler"。简单的二分法：输入 → 1 个 specialist 能搞定，用 Routing；输入 → 需要 ≥ 2 个 specialist 配合，用 Planning。
+- **Routing 与 Parallelization**：Multi-label routing 的下游可以是 Parallelization（Ch.3），把多个 intent 同时分给对应 handler 并发执行，最后聚合。
+- **Routing 与 Guardrails**：Guardrails（Ch.18）经常作为 routing 的特殊 case 实现，router 把"违规输入"路由到 refusal handler。
 - **Routing 与 Cost Optimization**：Routing 是 Resource-Aware Optimization（Ch.16）最直接的工具。A1 把 Haiku/Sonnet tiering 作为 Routing 的二号动机不是偶然。
 
 ## 2.8.5 一个完整的客服 routing 实例
@@ -832,11 +835,11 @@ def route(user_msg: str, ctx: SessionCtx) -> Response:
 - 总 router LLM cost < 全系统 LLM cost 的 8%；
 - 兜底 human_takeover 触发率 < 6%。
 
-如果你的 routing 系统跑出来数字与上面差距很大，回到坑 1-10 一条条 check。
+routing 系统跑出来数字与上面差距很大的话，回到坑 1-10 一条条 check。
 
 ## 2.9 一句话总结
 
-**Routing 是 cheapest classifier + simplest dispatcher 的组合艺术。它的工程价值不在分类有多准，而在让每个 handler 都能独立优化、独立替换、独立计费。** 当你的系统开始出现"一个 prompt 越改越长越改越累"的症状时，先想 Routing，再想其他更复杂的模式。
+**Routing 是 cheapest classifier + simplest dispatcher 的组合艺术。它的工程价值不在分类有多准，而在让每个 handler 都能独立优化、独立替换、独立计费。** 系统开始出现"一个 prompt 越改越长越改越累"的症状时，先想 Routing，再想其他更复杂的模式。
 
 ---
 
@@ -846,7 +849,7 @@ def route(user_msg: str, ctx: SessionCtx) -> Response:
 
 **Parallelization 是把多个 LLM call 并发执行——要么对独立子任务做 fan-out（Sectioning），要么对同一任务做多次采样取共识（Voting）——然后聚合结果。** [A1, P1, A2]
 
-它有两条独立的设计理由：(1) **降延迟**（顺序变并发），(2) **提质量**（让每个 LLM call 专注单一关注点）。A2 还加了第三条，2024 年开始变成主流：(3) **隔离上下文**（每个 sub-agent 用干净的 context 探索深，只返回浓缩摘要）。
+它有两条独立的设计理由：降延迟（顺序变并发），提质量（让每个 LLM call 专注单一关注点）。A2 还加了第三条，2024 年开始变成主流：隔离上下文（每个 sub-agent 用干净的 context 探索深，只返回浓缩摘要）。
 
 ## 3.2 动机：为什么不能用更简单的方式
 
@@ -863,18 +866,18 @@ def route(user_msg: str, ctx: SessionCtx) -> Response:
 
 具体表现：
 
-- **Attention 稀释**：模型必须同时关注三个 dimension，每个 dimension 的深度都打折；
-- **顺序偏置**：模型倾向于先回答 prompt 里提到的第一个关注点，后面的关注点输出质量逐降；
-- **互相妥协**：模型可能为了"综合评分"调和不同 dimension 的发现，让单个 dimension 的红旗被掩盖；
-- **延迟串行**：即使你不在乎质量只想要"列出三类问题"，单 prompt 也比并发慢——你等的是 max(t1+t2+t3) 而不是 max(t1, t2, t3)。
+- **Attention 稀释**，模型必须同时关注三个 dimension，每个 dimension 的深度都打折；
+- **顺序偏置**，模型倾向于先回答 prompt 里提到的第一个关注点，后面的关注点输出质量逐降；
+- **互相妥协**，模型可能为了"综合评分"调和不同 dimension 的发现，让单个 dimension 的红旗被掩盖；
+- **延迟串行**，即使你不在乎质量只想要"列出三类问题"，单 prompt 也比并发慢——等的是 max(t1+t2+t3) 而不是 max(t1, t2, t3)。
 
 Parallelization 同时解决这四个问题。
 
-A2 的第三条理由更深，它把 parallelization 从"workflow 模式"升级到"context engineering 武器"：
+A2 的第三条理由更深，它把 parallelization 从 workflow 模式升级到 context engineering 武器：
 
 > "Each subagent might explore extensively, using tens of thousands of tokens or more, but returns only a condensed, distilled summary of its work (often 1,000-2,000 tokens)." [A2]
 
-这意味着 main agent 的 context 永远只装 N 个 1-2k 的浓缩摘要，而每个 sub-agent 可以独立烧 10k+ 的 token 做深度探索。**主上下文保持干净，深度探索发生在隔离环境里。** 这是为什么 Anthropic 多 agent research system 在复杂任务上能"substantial improvement over single-agent systems"——不是模型变强了，是 context 管理变好了。
+main agent 的 context 永远只装 N 个 1-2k 的浓缩摘要，每个 sub-agent 可以独立烧 10k+ 的 token 做深度探索。主上下文保持干净，深度探索发生在隔离环境里。Anthropic 多 agent research system 在复杂任务上能拿到 "substantial improvement over single-agent systems"——不是模型变强了，是 context 管理变好了。
 
 ## 3.3 核心结构
 
@@ -918,7 +921,7 @@ Parallelization 有两个根本不同的范式，外加一个 A2 提出的进化
 | 聚合策略 | 合并不同 dimension | majority vote / averaging | main agent reads summaries |
 | Workflow / Agent | Workflow | Workflow | 偏 Agent |
 
-工程上三者经常组合。例如 Anthropic 的 multi-agent research 同时用到 sub-agent（每个子主题一个 agent）和 voting（同一子主题跑 3 次取一致）。
+工程上三者经常组合。Anthropic 的 multi-agent research 就同时用到 sub-agent（每个子主题一个 agent）和 voting（同一子主题跑 3 次取一致）。
 
 ## 3.4 最小示例
 
@@ -955,12 +958,12 @@ async def research_topic(topic: str) -> str:
     return synthesize(summaries)                # main 只读 summary 合成
 ```
 
-注意几个共同要点：
+几个共同要点：
 
-- **`asyncio.gather`** 是 Python 异步并发的标准做法；同步代码可以用 `concurrent.futures.ThreadPoolExecutor`。
-- **每个 worker 的 prompt 都聚焦单一关注点**——不要写"check security AND style AND perf"，那等于把 sectioning 又退化成单 prompt。
-- **Voting 必须输出受限集合**（yes/no、A/B/C）才方便统计。让 voter 输出自由文本会让 aggregation 巨复杂。
-- **Sub-agent 必须有 token cap**——不然某个失控 sub-agent 烧穿预算，并发优势变成并发烧钱。
+- `asyncio.gather` 是 Python 异步并发的标准做法，同步代码可以用 `concurrent.futures.ThreadPoolExecutor`。
+- 每个 worker 的 prompt 都聚焦单一关注点，不要写 "check security AND style AND perf"，那等于把 sectioning 又退化成单 prompt。
+- Voting 必须输出受限集合（yes/no、A/B/C）才方便统计，voter 输出自由文本会让 aggregation 巨复杂。
+- Sub-agent 必须有 token cap，否则某个失控 sub-agent 烧穿预算，并发优势变成并发烧钱。
 
 ## 3.5 框架对比
 
@@ -975,17 +978,17 @@ async def research_topic(topic: str) -> str:
 
 四种心智模型差异：
 
-- **LangGraph 的 `Send`** 是**动态 fan-out**——worker 数量在 planner 跑完才知道。这是写"未知数量子任务"场景的 sweet spot。
-- **AutoGen** 通过 async runtime 隐式并行——你只是 publish 多次，runtime 自然并发。最像 actor model。
-- **CrewAI** 在 v0.x 没有 process-level 并行原语——并行处理需要用户写 Python 自己做。这是 CrewAI 在 long-running 复杂场景下的 weakness。
-- **ADK 的 `ParallelAgent`** 是**静态声明**——sub_agents 必须 up front 列出。简单但不能动态扩展。
+- **LangGraph 的 `Send`** 是动态 fan-out，worker 数量在 planner 跑完才知道。"未知数量子任务"场景的 sweet spot。
+- **AutoGen** 通过 async runtime 隐式并行，你只是 publish 多次，runtime 自然并发。最像 actor model。
+- **CrewAI** 在 v0.x 没有 process-level 并行原语，并行处理需要用户写 Python 自己做，是 CrewAI 在 long-running 复杂场景下的 weakness。
+- **ADK 的 `ParallelAgent`** 是静态声明，sub_agents 必须 up front 列出。简单但不能动态扩展。
 
 工程经验：
 
-- **未知数量并发** → LangGraph `Send`；
-- **已知数量且想要 typed container** → ADK `ParallelAgent`；
-- **分布式部署 / 跨机** → AutoGen pub-sub；
-- **如果你已经在用 CrewAI** → 用 `asyncio.gather(*[crew.kickoff_async(...) for ...])` 在 crew 之外包一层并发。
+- 未知数量并发 → LangGraph `Send`；
+- 已知数量且想要 typed container → ADK `ParallelAgent`；
+- 分布式部署 / 跨机 → AutoGen pub-sub；
+- 已经在用 CrewAI 的话 → 用 `asyncio.gather(*[crew.kickoff_async(...) for ...])` 在 crew 之外包一层并发。
 
 ### 3.5.1 三种范式的选用决策
 
@@ -1024,11 +1027,11 @@ async def research_topic(topic: str) -> str:
 
 ## 3.6 何时不该用
 
-- **任务真的有顺序依赖。** worker B 需要 worker A 的输出才能开始——这是 Chaining 不是 Parallelization。强行 parallel 只会浪费一次 A 的调用。
-- **Worker 数量太少（1-2 个）。** 并发的固定开销（线程调度、聚合代码、错误处理）有时大于 2 次 LLM call 串行的延迟。经验阈值：≥ 3 个 worker 才值得并发。
-- **聚合逻辑比 LLM 调用本身还贵。** 如果你要聚合 5 个 worker 输出，且聚合需要再调一次 LLM 做合成——总成本 = 5 + 1 = 6 次 call。如果可以用更简单的方式（比如 chain + summarize）做到 3 次 call 同样效果，未必划算。
-- **Worker 之间需要协调。** "worker A 看到 worker B 的中间结果再决定怎么做"——这种情况你需要的是 Multi-Agent Collaboration（Ch.7），不是 Parallelization。
-- **Rate limit 严苛。** 如果你的 API 配额一秒只能 5 个并发请求，spawn 20 个 worker 会被 throttle，反而总耗时更长。详见坑 2。
+- **任务真的有顺序依赖**。worker B 需要 worker A 的输出才能开始——这是 Chaining 不是 Parallelization。强行 parallel 只会浪费一次 A 的调用。
+- **Worker 数量太少（1-2 个）**。并发的固定开销（线程调度、聚合代码、错误处理）有时大于 2 次 LLM call 串行的延迟。经验阈值：≥ 3 个 worker 才值得并发。
+- **聚合逻辑比 LLM 调用本身还贵**。要聚合 5 个 worker 输出，且聚合需要再调一次 LLM 做合成，总成本 = 5 + 1 = 6 次 call。能用更简单的方式（比如 chain + summarize）做到 3 次 call 同样效果的话，未必划算。
+- **Worker 之间需要协调**。"worker A 看到 worker B 的中间结果再决定怎么做"——这种情况要的是 Multi-Agent Collaboration（Ch.7），不是 Parallelization。
+- **Rate limit 严苛**。API 配额一秒只能 5 个并发请求，spawn 20 个 worker 会被 throttle，反而总耗时更长。详见坑 2。
 
 ## 3.7 常见坑（按危害排序）
 
@@ -1036,10 +1039,10 @@ async def research_topic(topic: str) -> str:
 
 经典反模式：把"写一篇文章"拆成"写第一段、写第二段、写第三段"并发执行。各段写出来风格不连贯、内容互相重复或冲突，因为各 worker 不知道彼此在写什么。
 
-**判断标准：** 如果 worker B 的合理输出依赖 worker A 的具体内容（不只是"独立做某事"），那就不是 sectioning。重新规划：
+**判断标准：** worker B 的合理输出依赖 worker A 的具体内容（不只是"独立做某事"）时，就不是 sectioning。重新规划：
 
 - 真独立 → parallel 没问题；
-- 弱依赖（B 需要 A 的方向但不需要 A 的具体输出）→ 先 chain 一个 "planning" step 出共享 outline，再 parallel 写各段；
+- 弱依赖（B 需要 A 的方向但不需要 A 的具体输出）→ 先 chain 一个 planning step 出共享 outline，再 parallel 写各段；
 - 强依赖 → 老老实实 chain。
 
 ### 坑 2：没考虑 rate limit → 并发 50 个直接 throttle
@@ -1062,20 +1065,20 @@ async def research_topic(topic: str) -> str:
 
 ### 坑 3：Aggregator 设计糟糕 → 冲突时不知道用哪个
 
-3 个 worker 对同一段 code 给出 3 个截然不同的评分（80 / 60 / 95）。Aggregator 简单求平均得 78——但 60 那个可能是因为发现了真 bug，平均掉了关键信号。
+3 个 worker 对同一段 code 给出 3 个截然不同的评分（80 / 60 / 95）。Aggregator 简单求平均得 78，但 60 那个可能是因为发现了真 bug，平均掉了关键信号。
 
 **对策（按复杂度递增）：**
 
-- **保守聚合**：min（对安全/质量类问题取最严格判断）；
-- **加权聚合**：给不同 worker 不同权重（如 security worker 的判断比 style worker 优先）；
-- **LLM aggregator**：把 N 个 worker 输出喂给另一个 LLM 让它综合判断——成本最高但能解释 disagree；
-- **保留分歧**：直接把 N 个判断输出给用户/下游，不强行合一致。Generative Agents [R9] 就是这么做的。
+- 保守聚合：min（对安全/质量类问题取最严格判断）；
+- 加权聚合：给不同 worker 不同权重（security worker 的判断比 style worker 优先）；
+- LLM aggregator：把 N 个 worker 输出喂给另一个 LLM 让它综合判断，成本最高但能解释 disagree；
+- 保留分歧：直接把 N 个判断输出给用户/下游，不强行合一致。Generative Agents [R9] 就是这么做的。
 
-绝对不要无脑取平均或第一个——这两种都隐含"所有 worker 等价"的假设，通常错。
+绝对不要无脑取平均或第一个，这两种都隐含"所有 worker 等价"的假设，通常错。
 
 ### 坑 4：没用 structured output → 聚合代码巨复杂
 
-如果每个 worker 输出自由文本，aggregator 要先 parse、再 normalize、再合并——parse 失败率高，aggregator 逻辑膨胀到几百行。
+每个 worker 输出自由文本时，aggregator 要先 parse、再 normalize、再合并——parse 失败率高，aggregator 逻辑膨胀到几百行。
 
 **对策：** 每个 worker 用 schema 强约束输出。例如 code review worker 强制返回：
 
@@ -1094,24 +1097,24 @@ Aggregator 就只是 `sorted(all_items, key=lambda x: SEVERITY_ORDER[x.severity]
 
 容易混淆的两个范式：
 
-- **Voting (Self-Consistency)**：N 个采样取**多数票**——目的是减少 hallucination 提升一致性；
-- **Best-of-N**：N 个采样取**最好那个**——需要一个 verifier / scorer 来评分；
+- **Voting (Self-Consistency)**：N 个采样取多数票，目的是减少 hallucination 提升一致性；
+- **Best-of-N**：N 个采样取最好那个，需要一个 verifier / scorer 来评分。
 
-后者需要一个独立的 evaluator（往往是另一个 LLM 或外部 verifier 如 unit test），本质更接近 Ch.4 Reflection 的退化情形。如果你想要的是"采几次取最好"，请确认你有可信的 verifier；如果没有，就退回 Voting 用多数票。
+后者需要一个独立的 evaluator（往往是另一个 LLM 或外部 verifier 如 unit test），本质更接近 Ch.4 Reflection 的退化情形。想要的是"采几次取最好"的话，先确认有可信的 verifier；没有的话，退回 Voting 用多数票。
 
 ### 坑 6：Sub-agent 的 summary 设计不当 → 信息瓶颈
 
-A2 的 sub-agent 模式假设每个 sub-agent 返回 1-2k token 的 summary。如果 summary 太短，main agent 拿不到决策需要的细节；如果太长，context 隔离的好处就消失了。
+A2 的 sub-agent 模式假设每个 sub-agent 返回 1-2k token 的 summary。summary 太短，main agent 拿不到决策需要的细节；太长，context 隔离的好处就消失了。
 
 **对策：**
 
-- 给每个 sub-agent 明确的 "return format" 约束（schema），不是自由摘要；
-- summary 必须包含 "confidence / sources / open questions" 三个字段——让 main agent 知道这个 sub-agent 有多确定、依据哪里、还有什么没解决；
-- 如果 main agent 经常需要回头问 sub-agent 细节 → 你的 summary 不够，重新设计 schema；如果经常忽视 sub-agent 输出 → 你的 sub-agent 设计错了，main agent 自己做更便宜。
+- 给每个 sub-agent 明确的 return format 约束（schema），不是自由摘要；
+- summary 必须包含 confidence / sources / open questions 三个字段，让 main agent 知道这个 sub-agent 有多确定、依据哪里、还有什么没解决；
+- main agent 经常需要回头问 sub-agent 细节 → summary 不够，重新设计 schema；经常忽视 sub-agent 输出 → sub-agent 设计错了，main agent 自己做更便宜。
 
 ### 坑 7：并发错误处理粗暴 → 一个 worker 失败拖垮整个聚合
 
-`asyncio.gather` 默认 fail-fast：任何一个抛异常，整个 gather 抛异常。如果你的 aggregator 是"5 选 3"那种容错型，losing 1 worker 不应该让整个任务失败。
+`asyncio.gather` 默认 fail-fast：任何一个抛异常，整个 gather 抛异常。aggregator 是"5 选 3"那种容错型时，losing 1 worker 不应该让整个任务失败。
 
 **对策：** 用 `return_exceptions=True`：
 
@@ -1128,7 +1131,7 @@ return aggregate(ok)
 
 ### 坑 8：忘了对每个 worker 设 timeout → 慢 worker 拖死整批
 
-`asyncio.gather` 会等所有 worker 完成（或第一个失败）。如果某个 worker 因为 API 抖动 hang 30 秒——整批响应延迟跟着 hang 30 秒。
+`asyncio.gather` 会等所有 worker 完成（或第一个失败）。某个 worker 因为 API 抖动 hang 30 秒的话，整批响应延迟跟着 hang 30 秒。
 
 **对策：** 给每个 worker 包一层 `asyncio.wait_for`：
 
@@ -1156,11 +1159,11 @@ out = llm("Judge this safety 5 times independently: ...")
 
 模型在同一 context 里给"5 个独立判断"实际上是高度相关的——它会倾向于第一个判断一致，后面 4 个跟风。Self-Consistency 的统计学基础崩了。
 
-**对策：** 真的开 5 个独立 API call，最好用不同 temperature（0.7-1.0）让采样多样化。如果你只能开 1 个 call，请改用 chain-of-verification 而不是叫它 voting。
+**对策：** 真的开 5 个独立 API call，最好用不同 temperature（0.7-1.0）让采样多样化。只能开 1 个 call 的话，改用 chain-of-verification 而不是叫它 voting。
 
 ### 坑 10：Sectioning 的关注点之间有重叠 → 重复工作 + 计算冲突
 
-把 code review 切成 "security / style / performance / correctness" 四个维度——但 "correctness" 经常和 "security" 重叠（一个 buffer overflow 既是 correctness bug 也是 security 漏洞）。两个 worker 都报告同一个 issue，aggregator 必须 dedupe，否则用户看到双重报告。
+把 code review 切成 security / style / performance / correctness 四个维度，但 correctness 经常和 security 重叠（一个 buffer overflow 既是 correctness bug 也是 security 漏洞）。两个 worker 都报告同一个 issue，aggregator 必须 dedupe，否则用户看到双重报告。
 
 **对策：**
 
@@ -1171,19 +1174,19 @@ out = llm("Judge this safety 5 times independently: ...")
 
 ## 3.8 与其他模式的关系
 
-- **Parallelization 是 Multi-Agent 的核心机制**：ADK 的 `ParallelAgent`、AutoGen 的 Mixture of Agents、Anthropic 的 sub-agent research system 都是 Parallelization 在 agent 层的具体化。多 agent 拓扑里的 "fan-out" 阶段本质就是 Parallelization。
+- **Parallelization 是 Multi-Agent 的核心机制**：ADK 的 `ParallelAgent`、AutoGen 的 Mixture of Agents、Anthropic 的 sub-agent research system 都是 Parallelization 在 agent 层的具体化。多 agent 拓扑里的 fan-out 阶段本质就是 Parallelization。
 - **Parallelization 是 Reflection 的反面**：Reflection（Ch.4）是 generator-critic 顺序迭代，Parallelization 是同时并发；前者深、后者宽。两者经常组合：先 parallel 出 N 个候选，再 reflect 出最好的（Best-of-N + critique）。
-- **Parallelization 与 Sub-agent context isolation**（A2 的关键贡献）：让 Parallelization 与 Memory Management（Ch.8）、Resource Optimization（Ch.16）紧密相连——并发不只是降延迟，更是 context 管理武器。
+- **Parallelization 与 Sub-agent context isolation**（A2 的关键贡献）：让 Parallelization 与 Memory Management（Ch.8）、Resource Optimization（Ch.16）紧密相连，并发不只是降延迟，更是 context 管理武器。
 - **Voting 是 Reasoning Techniques 的 Self-Consistency**（Ch.17 的特例）：本质是同一 prompt 跑多次取多数票。
 - **Parallelization 受益于 structured output**（坑 4）：每个 worker 用 schema 输出让 aggregation 变 trivial。
 - **Parallelization 是 Routing 的下游进化**：Multi-label routing（一个输入对应多个意图）的自然延续就是 parallel 分发到多个 handler。
-- **Sectioning 与 Planning 的边界**：Sectioning 的子任务是固定的（你预先知道要并发哪些），Planning 的子任务是动态的（LLM 跑时才决定）。当你的 sectioning"经常需要根据输入动态决定分多少 worker"时，升级到 Planning（Ch.6）。
+- **Sectioning 与 Planning 的边界**：Sectioning 的子任务是固定的（你预先知道要并发哪些），Planning 的子任务是动态的（LLM 跑时才决定）。sectioning 经常需要"根据输入动态决定分多少 worker"时，升级到 Planning（Ch.6）。
 
 ## 3.8.5 一个完整的 multi-source 研究系统例子
 
 这个例子直接借鉴 Anthropic [A2] 的 multi-agent research system。业务需求：用户提一个开放问题（"对比 LangGraph 和 ADK 哪个更适合做 multi-agent system"），系统给出综合答案。
 
-朴素做法是单 agent + web search tool 自己跑——但这种问题需要同时查多个子主题、读大量 doc，单 agent 的 context 会爆。
+朴素做法是单 agent + web search tool 自己跑，但这种问题需要同时查多个子主题、读大量 doc，单 agent 的 context 会爆。
 
 并行版本：
 
@@ -1224,20 +1227,20 @@ async def multi_agent_research(question: str) -> str:
     return answer
 ```
 
-每个 sub-agent 内部又是一个完整的 tool-using agent（Ch.5）——可能调 web search、读 doc、跑 ReAct loop。但 main agent 只看到每个 sub-agent 最后吐出的 1-2k token summary。
+每个 sub-agent 内部又是一个完整的 tool-using agent（Ch.5），可能调 web search、读 doc、跑 ReAct loop。main agent 只看到每个 sub-agent 最后吐出的 1-2k token summary。
 
 数字感觉：
 
 - 不用 parallelization：单 agent 跑这种问题 60-120 秒，context 经常爆 200k；
 - 用 parallelization + sub-agent：总 wall clock 30-50 秒（受 max sub-agent 时间限制），main context 永远 < 30k，token 总消耗增加 2-3 倍但延迟降一半且准确率明显提升。
 
-A2 报告这种架构在复杂研究任务上"substantial improvement over single-agent systems"——上面这套就是把那句话翻译成代码的样子。
+A2 报告这种架构在复杂研究任务上 "substantial improvement over single-agent systems"，上面这套就是把那句话翻译成代码的样子。
 
 ## 3.9 一句话总结
 
 **Parallelization 有三个独立的设计回报：降延迟、提质量、隔离 context。前两个是 Workflow 层的 mechanical optimization，第三个是 Agent 层的 context engineering——后者在 2024 年开始变成 multi-agent 系统的核心架构理由。**
 
-当你的系统单 prompt 越写越长、各关注点互相打架时，先想 Sectioning；当你的系统对单次回答的稳定性敏感时，先想 Voting；当你的 main agent context 经常爆掉时，先想 Sub-agent fan-out。
+系统单 prompt 越写越长、各关注点互相打架时，先想 Sectioning；系统对单次回答的稳定性敏感时，先想 Voting；main agent context 经常爆掉时，先想 Sub-agent fan-out。
 
 ---
 
